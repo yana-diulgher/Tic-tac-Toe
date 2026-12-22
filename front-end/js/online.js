@@ -14,7 +14,8 @@ let tab = "lobbies",
   peer = 0,
   uid = 0,
   busy = false,
-  pending = false;
+  pending = false,
+  leavingForProfile = false;
 async function api(a, d = {}, post = false) {
   const r = await fetch(
     "/api/social/" + a + (post ? "" : "?" + new URLSearchParams(d)),
@@ -37,10 +38,16 @@ async function api(a, d = {}, post = false) {
 }
 function run(fn) {
   return async () => {
+    const originalCode = code;
     try {
       $("status").textContent = "";
       await fn();
     } catch (e) {
+      if (originalCode && originalCode !== code) return;
+      if (originalCode && ["Комната закрыта", "Комната не найдена"].includes(e.message)) {
+        returnLobby("Комната закрыта. Ты вернулся в лобби.");
+        return;
+      }
       $("status").textContent = e.message;
       const err = document.querySelector("dialog[open] .dialog-error");
       if (err) err.textContent = e.message;
@@ -188,6 +195,28 @@ function show(t) {
     $(k).hidden = k !== t;
   refresh().catch((e) => ($("status").textContent = e.message));
 }
+function roomClosureMessage(state) {
+  if (state.closed_by === uid) {
+    return state.close_reason === "timeout"
+      ? "Соединение с комнатой потеряно. Комната закрыта."
+      : "Ты вышел из комнаты.";
+  }
+  if (state.closed_by) {
+    return state.close_reason === "timeout"
+      ? "Соперник потерял подключение. Комната закрыта."
+      : "Соперник вышел из комнаты. Игра завершена.";
+  }
+  return "Комната закрыта. Ты вернулся в лобби.";
+}
+function returnLobby(message) {
+  code = "";
+  $("code").value = "";
+  $("roomtext").value = "";
+  $("roomchat").replaceChildren();
+  $("board").replaceChildren();
+  show("lobbies");
+  $("status").textContent = message || "";
+}
 async function join(c) {
   c = c.trim().toUpperCase();
   if (!/^[A-F0-9]{8}$/.test(c)) throw Error("Введите 8 символов кода (0–9, A–F)");
@@ -198,6 +227,7 @@ async function join(c) {
 }
 async function messages(id, d) {
   const j = await api("messages", d);
+  if (id === "roomchat" && (tab !== "room" || d.room !== code)) return;
   const el = $(id);
   const atBottom = !el.childNodes.length || el.scrollHeight - el.scrollTop - el.clientHeight < 40;
   const top = el.scrollTop;
@@ -212,6 +242,27 @@ async function refresh() {
   }
   busy = true;
   try {
+    // Reconcile the room even if one of its players opens friends/chat/rating.
+    // This GET also renews that player's room-specific presence lease.
+    let roomState = null;
+    if (code) {
+      const requestedCode = code;
+      try {
+        roomState = await api("room", { code: requestedCode });
+      } catch (e) {
+        if (code !== requestedCode) return;
+        if (["Комната закрыта", "Комната не найдена"].includes(e.message)) {
+          returnLobby("Комната закрыта. Ты вернулся в лобби.");
+          return;
+        }
+        throw e;
+      }
+      if (code !== requestedCode) return;
+      if (roomState.room.closed) {
+        returnLobby(roomClosureMessage(roomState));
+        return;
+      }
+    }
     if (tab === "lobbies") {
       const j = await api("list");
       if (tab !== "lobbies") return;
@@ -226,9 +277,8 @@ async function refresh() {
         );
       window.tttPaginate?.("rooms");
     } else if (tab === "room") {
-      const requestedCode = code;
-      const j = await api("room", { code: requestedCode });
-      if (tab !== "room" || code !== requestedCode) return;
+      const j = roomState;
+      if (!j) return;
       const r = j.room;
       $("roomtitle").textContent = "Комната " + code;
       renderPlayers(j);
@@ -359,9 +409,27 @@ for (const a of ["ready", "rematch"])
     await refresh();
   });
 $("leave").onclick = run(async () => {
-  await api("leave", { code }, true);
-  code = "";
-  show("lobbies");
+  const departingCode = code;
+  if (!departingCode) return;
+  $("leave").disabled = true;
+  try {
+    await api("leave", { code: departingCode }, true);
+    if (code === departingCode) returnLobby("Ты вышел из комнаты.");
+  } finally { $("leave").disabled = false; }
+});
+// Profile navigation is an explicit exit too. Reloads/back/closing the app
+// are handled by the server lease, so a quick reload doesn't kill a match.
+document.querySelectorAll('a[href="/profile"]').forEach(a => a.addEventListener("click", async event => {
+  if (!code) return;
+  event.preventDefault();
+  if (leavingForProfile) return;
+  leavingForProfile = true;
+  try { await api("leave", { code }, true); } catch {}
+  returnLobby("");
+  location.assign("/profile");
+}));
+window.addEventListener("pageshow", event => {
+  if (event.persisted) { leavingForProfile = false; syncClub(); }
 });
 $("invite").onclick = run(async () => {
   const roomCode = code;
@@ -666,13 +734,16 @@ fetch("/api/me")
     uid = j.profile.id;
     const params = new URLSearchParams(location.search);
     const requested = (params.get("room") || "").toUpperCase();
-    const selected = ["friends", "chat", "rating", "history"].includes(params.get("tab"))
+    let selected = ["friends", "chat", "rating", "history"].includes(params.get("tab"))
       ? params.get("tab") : "lobbies";
     if (requested) {
       try {
         // A notification has already joined the room; a reload must not join twice.
-        await api("room", {code: requested});
-        code = requested;
+        const state = await api("room", {code: requested});
+        if (state.room.closed) {
+          selected = "lobbies";
+          $("status").textContent = roomClosureMessage(state);
+        } else code = requested;
       } catch (e) {
         $("status").textContent = e.message;
       }
@@ -690,4 +761,5 @@ window.addEventListener("ttt:refresh", syncClub);
 // Fast HTTP fallback when WebSocket is unavailable. Periodic reconciliation
 // also refreshes presence expiration and repairs missed events after reconnect.
 setInterval(() => { if (!window.tttRealtime?.connected) syncClub(); }, 1500);
-setInterval(() => { if (window.tttRealtime?.connected) syncClub(); }, 15000);
+setInterval(() => { if (window.tttRealtime?.connected && code) syncClub(); }, 5000);
+setInterval(() => { if (window.tttRealtime?.connected && !code) syncClub(); }, 15000);

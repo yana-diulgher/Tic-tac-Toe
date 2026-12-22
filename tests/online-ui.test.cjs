@@ -16,7 +16,7 @@ nodes.chatAvatarMenu.hidden=true;
 nodes.inviteDialog.querySelector=()=>el();
 let currentRelationship="none", online=true, readCalls=[], sent=[], messages=[{id:1,sender:2,body:"Hello\nthere",created:"2026-12-21 12:00:00"}];
 const contact={id:2,username:"Bob",rating:5,created_at:"2026-12-01 10:00:00",image:null,online:true};
-let ctx; const code="AABBCCDD"; const writes=[]; let currentMark="X"; let opponentJoined=false;
+let ctx; const code="AABBCCDD"; const writes=[]; let currentMark="X"; let opponentJoined=false, roomClosed=false, closedBy=null, closeReason=null;
 const fetch=async (url,opts={})=>{
  const u=new URL(url,"http://localhost:4000");
  let payload;
@@ -29,7 +29,7 @@ const fetch=async (url,opts={})=>{
  else if(u.pathname.endsWith("/friend")){currentRelationship="outgoing";payload={};}
  else if(u.pathname.endsWith("/remove")){currentRelationship="none";payload={};}
  else if(u.pathname.endsWith("/friends"))payload={friends:[{id:2,username:"Bob",accepted:1,image:"data:image/jpeg;base64,friend-photo"}]};
- else if(u.pathname.endsWith("/room"))payload={room:{closed:0,host:1,guest:opponentJoined?2:null,started:0,ready_x:1,ready_o:0,board:'["","","","","","","","",""]',turn:"X",result:null}, mark:currentMark, score:{X:3,O:2,draw:1}, names:[{id:1,username:"Alice"},{id:2,username:"Bob"}]};
+ else if(u.pathname.endsWith("/room"))payload={closed_by:closedBy,close_reason:closeReason,room:{closed:roomClosed?1:0,host:1,guest:opponentJoined?2:null,started:0,ready_x:1,ready_o:0,board:'["","","","","","","","",""]',turn:"X",result:null}, mark:currentMark, score:{X:3,O:2,draw:1}, names:[{id:1,username:"Alice"},{id:2,username:"Bob"}]};
  else if(u.pathname.endsWith("/invite") || u.pathname.endsWith("/leave")){writes.push({action:u.pathname.split("/").at(-1),data});payload={};}
  else if(u.pathname.endsWith("/conversations"))payload={contacts:[
    {id:2,username:"Bob",online:true,unread:1,image:"data:image/jpeg;base64,test-photo"},
@@ -89,6 +89,25 @@ vm.runInContext(fs.readFileSync(path.join(root,"js/online.js"),"utf8"),ctx);
  assert.equal(vm.runInContext("tab",ctx),"lobbies");
  assert(!new URL(ctx.location.href).searchParams.has("room"));
  console.log("PASS: online room restore, friend chooser, tab return and leave");
+ await new Promise(r=>setImmediate(r));
+ // Opponent leaves: room panel is removed, URL and state are cleared,
+ // and the other player sees a message, rather than waiting forever.
+ for(const [subtab,reason] of [["room","leave"],["friends","timeout"]]){
+  roomClosed=false;
+  vm.runInContext('code="AABBCCDD";show("'+subtab+'")',ctx);
+  await new Promise(r=>setImmediate(r));
+  roomClosed=true;closedBy=2;closeReason=reason;
+  await vm.runInContext("refresh()",ctx);
+  await new Promise(r=>setImmediate(r));
+  assert.equal(vm.runInContext("tab",ctx),"lobbies");
+  assert.equal(vm.runInContext("code",ctx),"");
+  assert(!new URL(ctx.location.href).searchParams.has("room"));
+  assert(nodes.room.hidden&&!nodes.lobbies.hidden);
+  assert.equal(nodes.board.childNodes.length,0);
+  assert.match(nodes.status.textContent,reason==="leave"?/Соперник вышел/:/Соперник потерял подключение/);
+ }
+ roomClosed=false;closedBy=null;closeReason=null;
+ console.log("PASS: closed-room reconciliation returns opponent to lobbies, including when viewing friends");
  await new Promise(r=>setImmediate(r));
  vm.runInContext('show("chat")',ctx);
  await new Promise(r=>setImmediate(r));

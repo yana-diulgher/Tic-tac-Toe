@@ -185,6 +185,70 @@ with tempfile.TemporaryDirectory() as temp:
         assert db.execute("SELECT count(*) FROM matches WHERE room=?",(r,)).fetchone()[0]==3
     call(1,"leave",{"code":r},True)
     call(2,"leave",{"code":r},True)
-    assert call(2,"room",{"code":r})["room"]["closed"]
+    closed=call(2,"room",{"code":r})
+    assert closed["room"]["closed"] and closed["closed_by"]==1 and closed["close_reason"]=="leave"
+    assert closed["room"]["result"]=="draw" and closed["score"]=={"X":1,"O":1,"draw":1}
     print("PASS: ranked lifecycle, invitation, join retry, unauthorized join, invalid turn, win, rematch and closed-room exit.")
     print("PASS: migration, private chat between strangers, unread counts, scoped and bounded read, privacy, friend request/accept/remove, presence expiry, room chat separation.")
+    # Explicit leave both before and during the match. Neither player can
+    # make more moves, and no unfinished result or points is recorded.
+    start_ratings=[call(u,"profile")["profile"]["rating"] for u in (1,2)]
+    for quitter,started in ((1,False),(2,True),(1,True)):
+        room=call(1,"create",{"ranked":True},True)["code"]
+        call(2,"join",{"code":room},True)
+        call(1,"ready",{"code":room},True)
+        if started:
+            call(2,"ready",{"code":room},True)
+            call(1,"move",{"code":room,"index":0},True)
+        remaining=3-quitter
+        signal=online.hub.subscribe(remaining)
+        call(quitter,"leave",{"code":room},True)
+        assert signal.get_nowait()
+        online.hub.unsubscribe(signal)
+        state=call(remaining,"room",{"code":room})
+        assert state["room"]["closed"] and not state["room"]["started"]
+        assert not state["room"]["ready_x"] and not state["room"]["ready_o"]
+        assert state["closed_by"]==quitter and state["close_reason"]=="leave"
+        assert state["score"]=={"X":0,"O":0,"draw":0}
+        call(remaining,"move",{"code":room,"index":1},True,status=400)
+        call(remaining,"rematch",{"code":room},True,status=400)
+        call(remaining,"leave",{"code":room},True)
+        assert call(quitter,"room",{"code":room})["closed_by"]==quitter
+    assert [call(u,"profile")["profile"]["rating"] for u in (1,2)]==start_ratings
+    print("PASS: both players can close before/during the match; opposing client notified, unfinished points unchanged")
+
+    # A client that closes its app or loses the network cannot leave the
+    # other client waiting indefinitely. Simulate elapsed server time.
+    room=call(1,"create",{"ranked":True},True)["code"]
+    call(2,"join",{"code":room},True)
+    call(1,"ready",{"code":room},True);call(2,"ready",{"code":room},True)
+    with connect() as db:
+        db.execute("UPDATE room_activity SET last_seen=? WHERE room=? AND user_id=2",
+                   (int(time.time())-online.ROOM_IDLE_SECONDS+8,room))
+    assert not call(1,"room",{"code":room})["room"]["closed"]
+    # Bob reconnects within the grace period; heartbeat renews the lease.
+    assert not call(2,"room",{"code":room})["room"]["closed"]
+    with connect() as db:
+        assert db.execute("SELECT last_seen FROM room_activity WHERE room=? AND user_id=2",(room,)).fetchone()[0]>=int(time.time())-1
+        db.execute("UPDATE room_activity SET last_seen=? WHERE room=? AND user_id=2",
+                   (int(time.time())-online.ROOM_IDLE_SECONDS-1,room))
+    # Global profile presence is not room presence.
+    call(2,"presence",post=True)
+    signal=online.hub.subscribe(2)
+    state=call(1,"room",{"code":room})
+    assert state["room"]["closed"] and state["closed_by"]==2 and state["close_reason"]=="timeout"
+    assert signal.get_nowait()
+    online.hub.unsubscribe(signal)
+    assert state["score"]=={"X":0,"O":0,"draw":0}
+    assert call(2,"room",{"code":room})["room"]["closed"]
+    assert [call(u,"profile")["profile"]["rating"] for u in (1,2)]==start_ratings
+    print("PASS: short reconnect preserved; expired room lease closes and publishes without rating changes")
+
+    solo=call(1,"create",{"private":False},True)["code"]
+    with connect() as db:
+        db.execute("UPDATE room_activity SET last_seen=? WHERE room=?",
+                   (int(time.time())-online.ROOM_IDLE_SECONDS-1,solo))
+    assert solo not in [r["code"] for r in call(2,"list")["rooms"]]
+    call(2,"join",{"code":solo},True,status=400)
+    assert call(1,"room",{"code":solo})["room"]["closed"]
+    print("PASS: abandoned public waiting room hidden and cannot be joined")

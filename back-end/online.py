@@ -35,8 +35,22 @@ CREATE INDEX IF NOT EXISTS chat_direct_recipient ON chat(recipient,sender,id) WH
 CREATE TABLE IF NOT EXISTS notice_meta(id BIGINT PRIMARY KEY, kind TEXT, sender BIGINT, room TEXT);"""
 
 
+# Separate tables keep existing SQLite and Neon databases compatible.
+# Room presence is independent of the user's global online/friends status.
+ROOM_SCHEMA = """
+CREATE TABLE IF NOT EXISTS room_activity(
+    room TEXT NOT NULL, user_id BIGINT NOT NULL, last_seen BIGINT NOT NULL,
+    PRIMARY KEY(room,user_id)
+);
+CREATE TABLE IF NOT EXISTS room_closures(
+    room TEXT PRIMARY KEY, user_id BIGINT NOT NULL, reason TEXT NOT NULL
+);
+"""
+ROOM_IDLE_SECONDS = 45
+
+
 def create_schema(db):
-    db.executescript(SCHEMA_POSTGRES if getattr(db, "is_postgres", False) else SCHEMA)
+    db.executescript((SCHEMA_POSTGRES if getattr(db, "is_postgres", False) else SCHEMA) + ROOM_SCHEMA)
 
 
 LINES = (
@@ -90,7 +104,7 @@ def install(app, connect):
 
         def ok(**kw):
             db.commit()
-            if action in writes and action != "presence":
+            if action in writes and action not in {"presence", "leave"}:
                 users = {uid}
                 # Never broadcast private chat or friend activity.
                 if action in {"friend", "accept", "reject", "remove", "invite"} or (action == "send" and not d.get("room")):
@@ -114,6 +128,54 @@ def install(app, connect):
                 hub.publish(users=users, all_social=bool(public_change))
             return jsonify(**kw)
 
+        def room_touch(code, user_id, now):
+            db.execute(
+                "INSERT INTO room_activity(room,user_id,last_seen) VALUES(?,?,?) "
+                "ON CONFLICT(room,user_id) DO UPDATE SET last_seen=excluded.last_seen",
+                (code, user_id, now),
+            )
+
+        def close_room(r, departed, reason):
+            # All room mutations and room polls are serialized by the
+            # database transaction lock (SQLite / PostgreSQL advisory lock).
+            changed = db.execute(
+                "UPDATE rooms SET closed=1,started=0,ready_x=0,ready_o=0 "
+                "WHERE code=? AND closed=0", (r["code"],)
+            ).rowcount
+            if not changed:
+                return
+            db.execute(
+                "INSERT INTO room_closures(room,user_id,reason) VALUES(?,?,?) "
+                "ON CONFLICT(room) DO NOTHING", (r["code"], departed, reason)
+            )
+            db.execute("DELETE FROM room_activity WHERE room=?", (r["code"],))
+            # Do not change a recorded result, matches, or rating points.
+            db.commit()
+            hub.publish(users={r["host"],r["guest"]}, all_social=not bool(r["private"]))
+
+        def check_room_presence(r, current):
+            now = int(time.time())
+            members = [v for v in (r["host"], r["guest"]) if v is not None]
+            for member in members:
+                # Old rooms are given one grace period on first access.
+                db.execute(
+                    "INSERT INTO room_activity(room,user_id,last_seen) VALUES(?,?,?) "
+                    "ON CONFLICT(room,user_id) DO NOTHING", (r["code"], member, now)
+                )
+            if current in members:
+                room_touch(r["code"], current, now)
+            for member in members:
+                if member == current:
+                    continue
+                seen = db.execute(
+                    "SELECT last_seen FROM room_activity WHERE room=? AND user_id=?",
+                    (r["code"],member)
+                ).fetchone()[0]
+                if now - seen >= ROOM_IDLE_SECONDS:
+                    close_room(r, member, "timeout")
+                    return True
+            return False
+
         def friend(v):
             return db.execute(
                 "SELECT 1 FROM friendships WHERE accepted=1 AND ((a=? AND b=?) OR (a=? AND b=?))",
@@ -124,7 +186,7 @@ def install(app, connect):
             # PostgreSQL tables are initialized once at server startup.
             if not getattr(db, "is_postgres", False):
                 create_schema(db)
-            if action in writes:
+            if action in writes or action == "room":
                 db.execute("BEGIN IMMEDIATE")
             if not db.execute("SELECT 1 FROM users WHERE id=?", (uid,)).fetchone():
                 return fail("Аккаунт не найден")
@@ -285,9 +347,11 @@ def install(app, connect):
             if action == "list":
                 return ok(
                     rooms=rows(
-                        "SELECT code,username,ranked FROM rooms JOIN users ON host=users.id WHERE private=0 AND guest IS NULL AND closed=0 ORDER BY rooms."
+                        "SELECT rooms.code,username,ranked FROM rooms JOIN users ON host=users.id "
+                        "LEFT JOIN room_activity ra ON ra.room=rooms.code AND ra.user_id=rooms.host "
+                        "WHERE private=0 AND guest IS NULL AND closed=0 AND (ra.last_seen IS NULL OR ra.last_seen>?) ORDER BY rooms."
                         + ("room_order" if getattr(db, "is_postgres", False) else "rowid")
-                        + " DESC LIMIT 100"
+                        + " DESC LIMIT 100", (int(time.time())-ROOM_IDLE_SECONDS,)
                     )
                 )
             if action == "create":
@@ -301,6 +365,7 @@ def install(app, connect):
                         int(bool(d.get("ranked"))),
                     ),
                 )
+                room_touch(code, uid, int(time.time()))
                 return ok(code=code)
             if action in {
                 "join",
@@ -315,17 +380,33 @@ def install(app, connect):
                 r = db.execute("SELECT * FROM rooms WHERE code=?", (code,)).fetchone()
                 if not r:
                     return fail("Комната не найдена")
-                if action == "join" and r["closed"]:
-                    return fail("Комната закрыта")
-                if action == "join" and uid in (r["host"], r["guest"]):
-                    return ok(code=code)
-                if action == "join" and uid not in (r["host"], r["guest"]):
-                    if r["guest"] or r["closed"]:
+                member = uid in (r["host"], r["guest"])
+                if action == "join":
+                    if r["closed"]:
+                        return fail("Комната закрыта")
+                    if not member and r["guest"]:
                         return fail("Комната недоступна")
-                    db.execute("UPDATE rooms SET guest=? WHERE code=?", (uid, code))
-                    return ok(code=code)
-                if uid not in (r["host"], r["guest"]):
+                elif not member:
                     return fail("Нет доступа")
+
+                # Explicit departure always closes the room immediately.
+                if action == "leave":
+                    close_room(r, uid, "leave")
+                    return ok()
+
+                # Polls and every room mutation update only the caller's lease.
+                # Non-mutating room chat reads don't need the lock or a lease.
+                if not r["closed"] and action != "messages":
+                    if check_room_presence(r, uid):
+                        r = db.execute("SELECT * FROM rooms WHERE code=?", (code,)).fetchone()
+                if action == "join":
+                    if r["closed"]:
+                        return fail("Комната закрыта")
+                    if member:
+                        return ok(code=code)
+                    db.execute("UPDATE rooms SET guest=? WHERE code=?", (uid, code))
+                    room_touch(code, uid, int(time.time()))
+                    return ok(code=code)
                 mark = "X" if uid == r["host"] else "O"
                 board = json.loads(r["board"])
                 if action == "room":
@@ -338,8 +419,13 @@ def install(app, connect):
                     ):
                         if item["result"] in score:
                             score[item["result"]] = item["total"]
+                    closure = db.execute(
+                        "SELECT user_id,reason FROM room_closures WHERE room=?", (code,)
+                    ).fetchone() if r["closed"] else None
                     return ok(
                         room=dict(r),
+                        closed_by=closure["user_id"] if closure else None,
+                        close_reason=closure["reason"] if closure else None,
                         score=score,
                         mark=mark,
                         names=rows(
@@ -408,9 +494,6 @@ def install(app, connect):
                         "UPDATE rooms SET board=?,turn='X',result=NULL,started=0,ready_x=0,ready_o=0 WHERE code=?",
                         (json.dumps([""] * 9), code),
                     )
-                    return ok()
-                if action == "leave":
-                    db.execute("UPDATE rooms SET closed=1 WHERE code=?", (code,))
                     return ok()
             if action == "users":
                 return ok(
