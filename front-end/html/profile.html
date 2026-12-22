@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover,interactive-widget=resizes-content"
+    />
+    <title>Мой профиль</title>
+    <link rel="stylesheet" href="/css/style.css" />
+    <link rel="stylesheet" href="/css/profile.css?v=22" />
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#c5d2df" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <link rel="stylesheet" href="/css/ui.css" />
+  </head>
+  <body class="profile-screen">
+    <main class="page-shell">
+      <header class="topbar">
+        <a class="brand" href="/">tic<span>·</span>tac<span>·</span>toe</a
+        ><button class="button button-secondary" id="noticeOpen">
+          Уведомления <span id="noticeCount"></span></button
+        ><button class="button button-secondary" id="logout">Выйти</button>
+      </header>
+      <section class="dashboard">
+        <p class="eyebrow" id="connectionState">ПРОВЕРКА ПОДКЛЮЧЕНИЯ…</p>
+        <h1>Мой профиль</h1>
+        <section class="game-card identity">
+          <div class="profile-avatar">
+            <div class="avatar" id="avatar">?</div>
+            <button class="button button-secondary" id="avatarEdit">
+              Изменить фото
+            </button>
+          </div>
+          <div class="profile-info">
+            <h2 id="nickname">Загрузка…</h2>
+            <p id="uid" class="subtitle"></p>
+            <p id="joined" class="subtitle"></p>
+          </div>
+          <div class="rating">
+            <p class="eyebrow">РЕЙТИНГ</p>
+            <strong id="rating">—</strong>
+          </div>
+        </section>
+        <h2 class="mode-heading">Выбери режим игры</h2>
+        <div class="mode-grid">
+          <a class="mode" href="/game"
+            ><span class="mode-icon" aria-hidden="true">× ○</span><div class="mode-copy"><h3>Два игрока</h3><p>На одном устройстве · офлайн</p></div></a
+          ><a class="mode" href="/game?mode=bot"
+            ><span class="mode-icon" aria-hidden="true">◇</span><div class="mode-copy"><h3>Игра с ботом</h3><p>Три уровня сложности · офлайн</p></div></a
+          ><a class="mode" href="/lan"
+            ><span class="mode-icon" aria-hidden="true">◎</span><div class="mode-copy"><h3>Локальная сеть</h3><p>Создать комнату или войти по коду</p></div></a
+          ><a class="mode" href="/online"
+            ><span class="mode-icon" aria-hidden="true">↗</span><div class="mode-copy"><h3>Онлайн</h3><p>Лобби и рейтинговые матчи</p></div></a
+          >
+        </div>
+        <p class="subtitle" id="status" role="status"></p>
+        <nav class="social-nav" aria-label="Разделы профиля">
+          <a href="/online?tab=friends"
+            ><span class="nav-icon" aria-hidden="true">♧</span><strong>Друзья</strong></a
+          ><a href="/online?tab=chat" id="chatNav"
+            ><span class="nav-icon" aria-hidden="true">▤</span><strong>Чат</strong>
+            <span id="chatBadge" class="mail-badge" hidden aria-label="Непрочитанные сообщения"><span aria-hidden="true">✉</span><strong id="chatBadgeCount">0</strong></span></a
+          ><a href="/online?tab=rating"
+            ><span class="nav-icon" aria-hidden="true">☆</span><strong>Рейтинг</strong></a
+          ><a href="/online?tab=history"
+            ><span class="nav-icon" aria-hidden="true">◷</span><strong>История</strong></a
+          >
+        </nav>
+      </section>
+    </main>
+    <dialog id="noticeDialog">
+      <form method="dialog"><button class="close-dialog">×</button></form>
+      <h2>Уведомления</h2>
+      <div class="list-frame"><div id="notices" class="paged-list"></div><div class="list-pages" aria-label="Страницы уведомлений"></div></div>
+    </dialog>
+    <dialog id="avatarDialog">
+      <form method="dialog"><button class="close-dialog">×</button></form>
+      <h2>Фото профиля</h2>
+      <input type="file" id="avatarFile" accept="image/*" /><button
+        class="action"
+        id="avatarSave"
+      >
+        Сохранить фото</button
+      ><button class="button button-secondary" id="avatarRemove">
+        Удалить фото
+      </button>
+      <p id="avatarError" role="status"></p>
+    </dialog>
+    <dialog id="connectionDialog">
+      <form method="dialog">
+        <button class="close-dialog" aria-label="Закрыть">×</button>
+      </form>
+      <h2>Нет подключения</h2>
+      <p id="connectionMessage" class="subtitle"></p>
+      <form method="dialog">
+        <button class="button button-primary">Понятно</button>
+      </form>
+    </dialog>
+    <script src="/js/connectivity.js?v=23"></script>
+    <script src="/js/realtime.js"></script><script src="/js/pager.js"></script><script src="/js/profile.js?v=20"></script>
+    <script src="/js/install-offline.js"></script>
+      <script src="/js/presence.js"></script>
+</body>
+</html>

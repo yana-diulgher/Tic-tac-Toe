@@ -1,0 +1,471 @@
+.dashboard {
+    max-width: 820px;
+    margin: 55px auto
+}
+
+.identity {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 24px;
+    margin: 24px 0 32px;
+    flex-wrap: wrap
+}
+
+.identity h2 {
+    margin: 0 0 5px;
+    overflow-wrap: anywhere
+}
+
+.avatar {
+    width: 64px;
+    height: 64px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--bt-f-s);
+    color: var(--accent);
+    font-size: 30px;
+    font-weight: 700
+}
+
+.rating {
+    margin-left: auto;
+    text-align: right
+}
+
+.rating strong {
+    font-size: 30px
+}
+
+.mode-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px
+}
+
+.mode {
+    padding: 22px;
+    border: 1px solid white;
+    border-radius: 18px;
+    background: var(--panel-light);
+    color: inherit;
+    text-decoration: none
+}
+
+.mode:nth-child(2) {
+    background: #ead4e5
+}
+
+.mode:nth-child(3) {
+    background: #c1dde0
+}
+
+.mode:nth-child(4) {
+    background: #e9dfc9
+}
+
+.mode span {
+    font-size: 25px;
+    color: var(--accent)
+}
+
+.mode h3 {
+    margin: 12px 0 5px
+}
+
+.mode p {
+    font-size: 13px;
+    color: var(--muted);
+    margin: 0
+}
+
+.mode:not(.pending):hover {
+    outline: 2px solid var(--accent)
+}
+
+.pending {
+    opacity: .75
+}
+
+.future {
+    margin-top: 24px;
+    padding: 16px;
+    border-radius: 12px;
+    background: var(--tb-light);
+    color: var(--muted);
+    font-size: 13px
+}
+
+@media(max-width:480px) {
+    .mode-grid {
+        grid-template-columns: 1fr
+    }
+
+    .dashboard {
+        margin-top: 30px
+    }
+}
+/* New private messages indicator in the upper-right corner of the chat tile. */
+#chatNav { position: relative; }
+.mail-badge {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    border: 1px solid white;
+    border-radius: 999px;
+    padding: 2px 6px;
+    background: #80516d;
+    color: white;
+    box-shadow: 0 0 11px #b56899aa;
+    font-size: 11px;
+    line-height: 1.2;
+}
+.mail-badge span { font-size: 13px; }
+
+/* Profile is a viewport-sized dashboard, not a long page. */
+.profile-screen {
+    min-width: 0;
+    height: 100dvh;
+    min-height: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    overflow: hidden;
+}
+.profile-screen .page-shell {
+    height: 100%;
+    width: var(--profile-shell-width);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-bottom: 8px;
+}
+.profile-screen .topbar {
+    flex: 0 0 clamp(36px, 6dvh, 55px);
+    flex-wrap: nowrap;
+    gap: 6px;
+}
+.profile-screen .topbar .button { min-height: 30px; padding: 0 8px; gap: 3px; }
+.profile-screen .dashboard {
+    width: 100%;
+    min-height: 0;
+    flex: 1 1 0;
+    max-width: none;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: clamp(5px, 1.3dvh, 14px);
+}
+.profile-screen .dashboard > .eyebrow { margin: 0; font-size: 9px; }
+.profile-screen .dashboard > h1 {
+    margin: 0; font-size: clamp(21px, 4dvh, 36px); letter-spacing: -.7px;
+}
+.profile-screen .identity {
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    margin: 0;
+    padding: clamp(8px, 1.7dvh, 18px);
+}
+.profile-screen .profile-avatar { display: grid; justify-items: center; }
+.profile-screen .avatar { width: clamp(36px, 9dvh, 76px); height: clamp(36px, 9dvh, 76px); font-size: clamp(18px, 4dvh, 30px); }
+.profile-screen #avatarEdit { margin-top: 4px; min-height: 25px; padding: 0 6px; font-size: 10px; }
+.profile-screen .profile-info { min-width: 0; }
+.profile-screen .identity h2 { margin: 0 0 4px; font-size: clamp(17px, 3.5dvh, 26px); }
+.profile-screen .identity .subtitle { font-size: 12px; overflow-wrap: anywhere; }
+.profile-screen .rating { margin: 0; text-align: center; }
+.profile-screen .rating .eyebrow { margin: 0; }
+.profile-screen .rating strong { font-size: clamp(19px, 4dvh, 30px); }
+.profile-screen .mode-heading { margin: 0; font-size: clamp(16px, 2.8dvh, 23px); }
+/* The mode grid fills the remaining height; desktop icons stay beside text. */
+.profile-screen .mode-grid {
+    flex: 1 1 0;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: clamp(5px, 1dvh, 12px);
+}
+.profile-screen .mode {
+    min-height: 0; min-width: 0;
+    display: flex; flex-direction: row; align-items: center; justify-content: flex-start;
+    padding: clamp(7px, 1.8dvh, 18px);
+    gap: clamp(8px, 1.6vw, 21px);
+}
+.profile-screen .mode-icon {
+    flex: 0 0 auto;
+    width: clamp(32px, 5vw, 57px);
+    display: grid; place-items: center;
+    white-space: nowrap;
+    font-size: clamp(19px, 3.8vw, 39px);
+    line-height: 1;
+}
+.profile-screen .mode-icon:first-child { letter-spacing: -1px; }
+.profile-screen .mode:first-child .mode-icon { font-size: clamp(14px, 2.6vw, 28px); }
+.profile-screen .mode-copy { min-width: 0; display: grid; gap: 5px; }
+.profile-screen .mode h3 { margin: 0; font-size: clamp(14px, 2.4vw, 23px); line-height: 1.15; overflow-wrap: anywhere; }
+.profile-screen .mode p { font-size: clamp(11px, 1.6vw, 15px); line-height: 1.25; overflow-wrap: anywhere; }
+.profile-screen #status { margin: 0; font-size: 11px; overflow-wrap: anywhere; }
+.profile-screen .social-nav {
+    position: static;
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    display: grid;
+    grid-template-columns: repeat(4,minmax(0,1fr));
+    gap: 6px;
+}
+.profile-screen .social-nav a {
+    flex-direction: row; justify-content: center;
+    padding: clamp(7px, 1.6dvh, 15px) 4px;
+    gap: clamp(4px, 1vw, 11px); min-width: 0;
+    font-size: clamp(11px, 1.8vw, 17px);
+}
+.profile-screen .nav-icon { flex-shrink: 0; font-size: clamp(16px, 3vw, 28px); line-height: 1; }
+@media(max-width: 520px) {
+    .profile-screen .page-shell { gap: 4px; }
+    .profile-screen .topbar .brand { font-size: 15px; }
+    .profile-screen .topbar .button { padding: 0 5px; font-size: 10px; }
+    .profile-screen .identity { gap: 6px; }
+    .profile-screen .mode { border-radius: 12px; padding: 7px; gap: 5px; }
+    .profile-screen .mode-icon { width: 25px; font-size: 23px; }
+    .profile-screen .mode:first-child .mode-icon { font-size: 15px; }
+    .profile-screen .mode-copy { gap: 3px; }
+    .profile-screen .mode h3 { font-size: clamp(13px, 3.8vw, 17px); }
+    .profile-screen .mode p { font-size: 11px; }
+    .profile-screen .social-nav { gap: 4px; }
+    .profile-screen .social-nav a { padding: 9px 2px; gap: 3px; font-size: clamp(10px, 2.8vw, 12px); }
+    .profile-screen .nav-icon { font-size: 15px; }
+}
+@media(max-height: 620px) {
+    .profile-screen .dashboard { gap: 4px; }
+    .profile-screen .identity { padding: 6px; }
+    .profile-screen .avatar { width: 38px; height: 38px; }
+    .profile-screen #avatarEdit { min-height: 22px; margin-top: 2px; }
+    .profile-screen .identity .subtitle { font-size: 10px; }
+    .profile-screen .mode { gap: 6px; padding: 6px; }
+    .profile-screen .mode-icon { width: 25px; font-size: 23px; }
+    .profile-screen .mode h3 { font-size: 14px; }
+    .profile-screen .mode p { font-size: 10px; }
+}
+@media(max-height: 490px) and (orientation: portrait) {
+    .profile-screen .mode p { display: none; }
+    .profile-screen .mode-icon { font-size: 20px; }
+    .profile-screen .social-nav a { padding: 4px 2px; }
+    .profile-screen .nav-icon { font-size: 15px; }
+}
+@media(max-height: 520px) and (orientation: landscape) {
+    .profile-screen .dashboard {
+        display: grid;
+        grid-template-columns: minmax(0, .75fr) minmax(0, 1fr);
+        grid-template-rows: auto auto minmax(0,1fr) auto;
+        gap: 4px 10px;
+    }
+    .profile-screen .dashboard > .eyebrow { grid-column: 1; grid-row: 1; }
+    .profile-screen .dashboard > h1 { grid-column: 1; grid-row: 2; font-size: 19px; }
+    .profile-screen .identity { grid-column: 1; grid-row: 3; align-self: center; }
+    .profile-screen .mode-heading { grid-column: 2; grid-row: 1 / 3; align-self: center; }
+    .profile-screen .mode-grid { grid-column: 2; grid-row: 3; grid-template-rows: repeat(2, minmax(0,1fr)); }
+    .profile-screen .social-nav { grid-column: 2; grid-row: 4; align-self: end; }
+    .profile-screen #status { grid-column: 1; grid-row: 4; }
+    .profile-screen .mode p { display: none; }
+}
+
+@media(max-width: 360px) {
+    .profile-screen .mode { padding: 5px; gap: 4px; }
+    .profile-screen .mode-icon { width: 20px; font-size: 20px; }
+    .profile-screen .mode:first-child .mode-icon { font-size: 12px; }
+    .profile-screen .mode h3 { font-size: 12px; }
+    .profile-screen .mode p { font-size: 10px; }
+    .profile-screen .social-nav a { font-size: 9px; gap: 2px; }
+    .profile-screen .nav-icon { font-size: 13px; }
+}
+
+/* Phones: restore the previous stacked icon/text cards and footer, while
+   keeping the removed offline status panel out of the markup. Also works
+   when a desktop window is narrowed to phone width. */
+@media (max-width: 759px) and (orientation: portrait), (max-width: 560px), (max-height: 520px) and (orientation: landscape) {
+    .profile-screen .dashboard { gap: clamp(4px, 1dvh, 10px); }
+    .profile-screen .mode-grid { grid-template-rows: repeat(2, minmax(0, 1fr)); }
+    .profile-screen .mode {
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        gap: 3px;
+        padding: clamp(6px, 1.5dvh, 14px);
+    }
+    .profile-screen .mode-icon,
+    .profile-screen .mode:first-child .mode-icon {
+        width: auto;
+        display: block;
+        font-size: clamp(17px, 3.6dvh, 26px);
+        line-height: 1;
+    }
+    .profile-screen .mode-copy { gap: 2px; }
+    .profile-screen .mode h3 { font-size: clamp(13px, 2.6dvh, 18px); }
+    .profile-screen .mode p { font-size: clamp(10px, 1.9dvh, 12px); }
+    .profile-screen .social-nav a { flex-direction: column; gap: 3px; padding: 6px 2px; font-size: 11px; }
+    .profile-screen .nav-icon { font-size: clamp(16px, 3.2dvh, 23px); }
+}
+@media (max-width: 360px) {
+    .profile-screen .mode { padding: 5px; }
+    .profile-screen .mode h3 { font-size: 12px; }
+    .profile-screen .mode p { font-size: 10px; }
+    .profile-screen .social-nav a { font-size: 10px; }
+}
+@media (max-height: 490px) and (orientation: portrait) {
+    .profile-screen .mode-icon,
+    .profile-screen .mode:first-child .mode-icon { font-size: 16px; }
+    .profile-screen .mode { padding: 5px; gap: 2px; }
+}
+
+/* Desktop: footer top aligns with the new red mark (about 12% of viewport
+   height above the bottom) and the two mode rows occupy everything above. */
+@media (min-width: 760px) and (min-height: 540px) {
+    .profile-screen .dashboard > .eyebrow {
+        font-size: 13px;
+        line-height: 1.25;
+        letter-spacing: 1.9px;
+    }
+    /* Match the mobile profile's more spacious identity and heading without
+       changing the desktop card alignment or lower navigation. */
+    .profile-screen .identity {
+        padding: clamp(10px, 2.3dvh, 22px);
+        gap: clamp(12px, 1.8vw, 22px);
+    }
+    .profile-screen .avatar {
+        width: clamp(44px, 10.5dvh, 92px);
+        height: clamp(44px, 10.5dvh, 92px);
+        font-size: clamp(20px, 4.3dvh, 34px);
+    }
+    .profile-screen #avatarEdit {
+        min-height: clamp(23px, 3.6dvh, 30px);
+        font-size: 11px;
+    }
+    .profile-screen .identity h2 { font-size: clamp(19px, 3.7dvh, 29px); }
+    .profile-screen .identity .subtitle { font-size: clamp(11px, 1.75dvh, 14px); }
+    .profile-screen .rating strong { font-size: clamp(22px, 4.3dvh, 34px); }
+    .profile-screen .mode-heading {
+        flex: 0 0 auto;
+        margin-block: clamp(4px, 1.6dvh, 13px);
+        line-height: 1.2;
+    }
+    .profile-screen .mode-grid { flex: 1 1 0; }
+    .profile-screen .social-nav {
+        flex: 0 0 clamp(68px, 11.8dvh, 110px);
+        min-height: 0;
+        grid-template-rows: minmax(0, 1fr);
+        align-items: stretch;
+    }
+    .profile-screen .social-nav a {
+        min-height: 0;
+        align-items: center;
+        justify-content: center;
+        font-size: clamp(15px, 2.35vw, 22px);
+    }
+    .profile-screen .nav-icon { font-size: clamp(20px, 3.5vw, 34px); }
+    .profile-screen .mode-icon { width: clamp(42px, 6.3vw, 75px); }
+    .profile-screen .mode:first-child .mode-icon {
+        font-size: clamp(21px, 3.9vw, 42px);
+    }
+}
+/* Phone profile: keep the larger identity panel, give the heading its own
+   breathing room, and use compact centered icon-over-text cards. */
+@media (max-width: 759px) and (orientation: portrait), (max-width: 560px) {
+    .profile-screen .dashboard > .eyebrow {
+        font-size: clamp(10px, 2.9vw, 12px);
+        letter-spacing: 1.5px;
+        line-height: 1.2;
+    }
+    .profile-screen .identity {
+        padding: clamp(10px, 2.3dvh, 19px);
+        gap: clamp(7px, 2vw, 12px);
+    }
+    .profile-screen .avatar {
+        width: clamp(48px, 10.5dvh, 88px);
+        height: clamp(48px, 10.5dvh, 88px);
+    }
+    .profile-screen #avatarEdit { min-height: 28px; font-size: 10px; margin-top: 4px; }
+    /* The heading's margins take space from the flexible mode grid, not
+       from the identity or the bottom navigation. */
+    .profile-screen .mode-heading {
+        flex: 0 0 auto;
+        margin-block: clamp(4px, 1.6dvh, 13px);
+        line-height: 1.2;
+    }
+    .profile-screen .mode-grid { flex: 1 1 0; }
+    .profile-screen .mode {
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        gap: clamp(3px, .8dvh, 7px);
+        padding: clamp(5px, 1dvh, 9px) clamp(5px, 2vw, 10px);
+    }
+    .profile-screen .mode-icon,
+    .profile-screen .mode:first-child .mode-icon {
+        display: block;
+        width: auto;
+        flex: 0 0 auto;
+        font-size: clamp(18px, min(7.3vw, 4.2dvh), 32px);
+        line-height: 1;
+    }
+    .profile-screen .mode:first-child .mode-icon { letter-spacing: 0; }
+    .profile-screen .mode-copy { width: 100%; gap: 3px; }
+    .profile-screen .mode h3 {
+        font-size: clamp(14px, min(4.95vw, 2.8dvh), 22px);
+        line-height: 1.15;
+    }
+    .profile-screen .mode p {
+        font-size: clamp(10px, min(3.55vw, 2dvh), 15px);
+        line-height: 1.25;
+    }
+    .profile-screen .social-nav {
+        flex: 0 0 clamp(52px, 13.5dvh, 105px);
+        min-height: 0;
+        grid-template-rows: minmax(0, 1fr);
+        align-items: stretch;
+    }
+    .profile-screen .social-nav a {
+        min-height: 0;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        gap: clamp(3px, .7dvh, 6px);
+        padding: 5px 2px;
+        text-align: center;
+        font-size: clamp(11px, 3.7vw, 16px);
+        line-height: 1.15;
+    }
+    .profile-screen .nav-icon { font-size: clamp(18px, min(6.5vw, 4dvh), 27px); }
+}
+@media (max-width: 360px) {
+    .profile-screen .identity { padding: 8px; gap: 5px; }
+    .profile-screen .mode { padding-inline: 5px; }
+    .profile-screen .social-nav a { font-size: clamp(10px, 3.55vw, 13px); }
+}
+/* Preserve room for all cards on short mobile viewports, including when the
+   browser's controls reduce the available screen height. */
+@media (max-height: 620px) and (max-width: 759px) and (orientation: portrait) {
+    .profile-screen .mode-heading { margin-block: 4px; }
+    .profile-screen .mode { padding-block: 4px; gap: 3px; }
+    .profile-screen .mode-copy { gap: 2px; }
+    .profile-screen .social-nav a { gap: 3px; }
+}
+@media (max-height: 490px) and (orientation: portrait) {
+    .profile-screen .identity { padding: 6px; }
+    .profile-screen .avatar { width: 42px; height: 42px; }
+    .profile-screen #avatarEdit { min-height: 23px; }
+    .profile-screen .mode { padding: 4px; gap: 2px; }
+    .profile-screen .mode-icon,
+    .profile-screen .mode:first-child .mode-icon { font-size: 16px; }
+    .profile-screen .social-nav { flex-basis: 49px; }
+    .profile-screen .social-nav a { padding: 3px 2px; gap: 2px; }
+    .profile-screen .nav-icon { font-size: 16px; }
+}

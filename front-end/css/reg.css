@@ -1,0 +1,88 @@
+.auth-card {
+    max-width: 440px;
+    margin: 55px auto;
+    padding: 32px
+}
+
+.auth-card h1 {
+    font-size: 32px
+}
+
+.tabs {
+    display: flex;
+    background: var(--panel-light);
+    padding: 4px;
+    border-radius: 12px;
+    margin: 24px 0;
+    gap: 4px
+}
+
+.tabs button {
+    flex: 1;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--muted);
+    padding: 11px;
+    cursor: pointer
+}
+
+.tabs button.active {
+    background: var(--bt-f-s);
+    color: var(--accent);
+    font-weight: 700
+}
+
+.auth-card label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin: 16px 0 7px
+}
+
+.auth-card input {
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid #fff;
+    border-radius: 9px;
+    background: var(--panel-light);
+    color: #344054;
+    font: inherit
+}
+
+.auth-card input:focus {
+    outline: 2px solid var(--accent)
+}
+
+.password-box {
+    display: flex;
+    gap: 6px
+}
+
+.password-box button {
+    border: 1px solid white;
+    border-radius: 9px;
+    background: var(--bt-f-s);
+    color: var(--accent);
+    cursor: pointer;
+    font-size: 12px
+}
+
+.auth-card .submit {
+    width: 100%;
+    margin-top: 24px;
+    background: var(--accent);
+    color: white
+}
+
+.auth-card #hint {
+    font-size: 12px;
+    margin-top: 7px
+}
+
+.auth-card #message {
+    color: #9b2948;
+    font-size: 13px;
+    margin: 12px 0 0
+}

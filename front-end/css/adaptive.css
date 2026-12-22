@@ -1,0 +1,223 @@
+body.game-screen {
+    min-width: 0;
+    min-height: 100dvh;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)
+}
+
+.game-screen .page-shell {
+    width: min(1120px, calc(100% - 24px));
+    min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column
+}
+
+.game-screen .topbar {
+    height: clamp(38px, 8dvh, 72px);
+    flex-shrink: 0
+}
+
+.brand,
+.text-link {
+    color: #344054
+}
+
+.score-note {
+    color: var(--muted)
+}
+
+.game-screen .game-layout {
+    --board: min(390px, calc(100dvh - 290px), 46vw);
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(180px, 280px);
+    gap: clamp(12px, 4vw, 48px);
+    width: 100%;
+    max-width: 850px;
+    margin: auto;
+    justify-content: center;
+    padding: 8px 0;
+    align-items: center
+}
+
+.game-screen .game-column {
+    min-width: 0;
+    width: calc(max(150px, var(--board)) + 24px)
+}
+
+.game-screen .intro {
+    margin-bottom: 10px
+}
+
+.game-screen h1 {
+    font-size: clamp(20px, 4dvh, 36px);
+    margin: 0;
+    letter-spacing: -.7px
+}
+
+.game-screen .eyebrow {
+    margin-bottom: 4px
+}
+
+.game-screen .game-card {
+    padding: 11px
+}
+
+.game-screen .grid-container {
+    gap: 6px
+}
+
+.game-screen .btn {
+    min-width: 0;
+    padding: 0;
+    font-size: clamp(24px, 8dvh, 56px)
+}
+
+.game-screen .offline-options {
+    margin-bottom: 6px;
+    gap: 5px
+}
+
+.game-screen .offline-options label:not([hidden]) {
+    width: auto
+}
+
+.game-screen .offline-options select {
+    padding: 3px
+}
+
+.game-screen .turn-indicator {
+    margin: 0 0 6px;
+    min-height: 20px
+}
+
+.game-screen .controls {
+    margin-top: 8px;
+    gap: 6px
+}
+
+.game-screen .button {
+    min-height: 36px;
+    padding: 0 8px
+}
+
+.game-screen .score-card {
+    padding: 12px
+}
+
+.game-screen .score-row {
+    min-height: 42px
+}
+
+.game-screen .score-heading {
+    margin-bottom: 8px
+}
+
+.game-screen .score-note {
+    margin-top: 6px
+}
+
+@media(max-width:650px) and (orientation:portrait) {
+    .game-screen .game-layout {
+        --board: min(340px, calc(100dvh - 335px - env(safe-area-inset-top) - env(safe-area-inset-bottom)), calc(100vw - 50px));
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+        max-width: 390px;
+        justify-items: center
+    }
+
+    .game-screen .game-column {
+        width: min(100%, calc(max(150px, var(--board)) + 24px))
+    }
+
+    .game-screen .score-card {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 5px;
+        padding: 8px
+    }
+
+    .game-screen .score-heading {
+        grid-column: 1/-1;
+        margin: 0
+    }
+
+    .game-screen .score-heading h2 {
+        font-size: 16px
+    }
+
+    .game-screen .score-row {
+        min-height: 36px;
+        flex-direction: column;
+        justify-content: center;
+        gap: 2px
+    }
+
+    .game-screen .player-label {
+        font-size: 11px;
+        gap: 3px
+    }
+
+    .game-screen .symbol {
+        display: none
+    }
+
+    .game-screen .score-row strong {
+        font-size: 18px
+    }
+
+    .game-screen .score-note {
+        grid-column: 1/-1;
+        font-size: 10px;
+        margin: 0
+    }
+
+    .game-screen .btn {
+        font-size: clamp(24px, 10vw, 48px)
+    }
+}
+
+@media(orientation:landscape) and (max-height:550px) {
+    .game-screen .game-layout {
+        --board: min(310px, calc(100dvh - 115px), 42vw);
+        gap: 12px;
+        grid-template-columns: auto minmax(150px, 240px)
+    }
+
+    .game-screen .game-column {
+        display: contents
+    }
+
+    .game-screen .intro {
+        display: none
+    }
+
+    .game-screen .game-card {
+        width: calc(max(120px, var(--board)) + 24px);
+        padding: 8px
+    }
+
+    .game-screen .topbar {
+        height: 34px
+    }
+
+    .game-screen .offline-options {
+        font-size: 11px
+    }
+
+    .game-screen .controls .button {
+        min-height: 30px
+    }
+
+    .game-screen .turn-indicator {
+        min-height: 16px;
+        font-size: 11px
+    }
+
+    .game-screen .score-row {
+        min-height: 30px
+    }
+
+    .game-screen .score-note {
+        font-size: 10px
+    }
+}

@@ -1,0 +1,11 @@
+**/.venv
+**/node_modules
+**/__pycache__
+**/dist
+**/build
+**/.gradle
+**/.secret_key
+**/database.sqlite*
+**/tls
+android
+desktop

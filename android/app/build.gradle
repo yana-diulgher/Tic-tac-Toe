@@ -1,0 +1,22 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.tictactoe.game'
+    compileSdk 35
+    defaultConfig { applicationId 'com.tictactoe.game'; minSdk 24; targetSdk 35; versionCode 12; versionName '1.1.0' }
+    buildFeatures { buildConfig true }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    buildTypes { release { minifyEnabled false } }
+    sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/tttAssets'))
+}
+// Package exactly the current shared frontend, not a separate old copy.
+tasks.register('syncFrontend', Sync) {
+    from(rootProject.file('../front-end'))
+    from(rootProject.file('../release-config.json'))
+    into(layout.buildDirectory.dir('generated/tttAssets'))
+}
+tasks.named('preBuild').configure { dependsOn tasks.named('syncFrontend') }
+dependencies {
+    implementation 'org.nanohttpd:nanohttpd:2.3.1'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+}

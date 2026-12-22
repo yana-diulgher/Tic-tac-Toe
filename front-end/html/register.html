@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Аккаунт · tic tac toe</title>
+    <link rel="stylesheet" href="/css/style.css" />
+    <link rel="stylesheet" href="/css/reg.css" />
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#c5d2df" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <link rel="stylesheet" href="/css/ui.css" />
+  </head>
+  <body>
+    <main class="page-shell">
+      <header class="topbar">
+        <a class="brand" href="/">tic<span>·</span>tac<span>·</span>toe</a
+        ><a class="text-link" href="/profile">Играть без аккаунта ↗</a>
+      </header>
+      <section class="game-card auth-card">
+        <p class="eyebrow">ТВОЯ ИГРОВАЯ ИСТОРИЯ</p>
+        <h1 id="formTitle">Создать профиль</h1>
+        <p class="subtitle" id="intro">Выбери никнейм и начни игру.</p>
+        <div class="tabs">
+          <button type="button" id="loginTab">Вход</button
+          ><button type="button" id="registerTab">Регистрация</button>
+        </div>
+        <form id="authForm">
+          <label for="username">Никнейм</label
+          ><input
+            id="username"
+            autocomplete="username"
+            required
+            minlength="3"
+            maxlength="30"
+            placeholder="Player_01"
+          /><label for="password">Пароль</label>
+          <div class="password-box">
+            <input
+              id="password"
+              type="password"
+              required
+              maxlength="128"
+              autocomplete="new-password"
+              placeholder="Введите пароль"
+            /><button type="button" id="toggle">Показать</button>
+          </div>
+          <p id="hint" class="subtitle">Минимум 7 символов</p>
+          <div id="confirmGroup">
+            <label for="confirm">Повторите пароль</label
+            ><input
+              id="confirm"
+              type="password"
+              autocomplete="new-password"
+              maxlength="128"
+            />
+          </div>
+          <button class="button button-primary submit" id="submitBtn">
+            Создать аккаунт ↗
+          </button>
+          <p id="message" role="status"></p>
+        </form>
+      </section>
+    </main>
+    <script src="/js/register.js"></script>
+    <script src="/js/install-offline.js"></script>
+  </body>
+</html>

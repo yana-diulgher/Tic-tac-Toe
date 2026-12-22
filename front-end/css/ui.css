@@ -1,0 +1,514 @@
+:root {
+    --ink: #344054;
+    --plum: #80516d;
+    --soft: #e4ede6;
+    --pink: #ead4e5;
+    --profile-shell-width: min(900px, calc(100% - 24px))
+}
+
+body {
+    color: var(--ink)
+}
+
+.brand,
+.text-link {
+    color: var(--ink)
+}
+
+[hidden] {
+    display: none !important
+}
+
+button,
+a,
+input,
+select {
+    font: inherit
+}
+
+button,
+a {
+    -webkit-tap-highlight-color: transparent
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+    outline: 2px solid var(--plum);
+    outline-offset: 3px
+}
+
+.social-nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin: 20px 0
+}
+
+.social-nav a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 16px 8px;
+    background: #c1dde0;
+    border: 1px solid white;
+    border-radius: 16px;
+    text-decoration: none;
+    color: var(--ink);
+    font-size: 13px;
+    transition: transform .18s, background .18s
+}
+
+.social-nav a:hover,
+.mode:hover {
+    transform: translateY(-3px);
+    background: #f0e1ed
+}
+
+.nav-icon {
+    font-size: 26px;
+    color: var(--plum)
+}
+
+.mode {
+    transition: transform .18s, background .18s
+}
+
+.room-tools,
+.room-info {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin: 10px 0
+}
+
+.room-info {
+    justify-content: space-between;
+    font-size: 13px
+}
+
+.room-info strong {
+    letter-spacing: 2px;
+    color: var(--plum)
+}
+
+dialog {
+    position: fixed;
+    box-sizing: border-box;
+    width: min(420px, calc(100% - 32px));
+    max-height: calc(100dvh - 32px);
+    overflow: auto;
+    border: 1px solid white;
+    border-radius: 24px;
+    padding: 26px;
+    background: #d6e7e7;
+    color: var(--ink);
+    box-shadow: 0 24px 80px #34405440
+}
+
+dialog[open] {
+    animation: appear .18s ease-out
+}
+
+dialog::backdrop {
+    background: #34405466;
+    backdrop-filter: blur(5px)
+}
+
+@keyframes appear {
+    from {
+        opacity: 0;
+        transform: translateY(12px)
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0)
+    }
+}
+
+dialog h2 {
+    margin: 8px 0 12px
+}
+
+dialog p {
+    font-size: 14px;
+    line-height: 1.5;
+    color: #596579
+}
+
+dialog label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin: 12px 0 6px
+}
+
+dialog input:not([type=checkbox]) {
+    width: 100%;
+    padding: 13px;
+    border: 1px solid white;
+    border-radius: 12px;
+    background: #f1f5ef;
+    color: var(--ink)
+}
+
+.close-dialog {
+    float: right;
+    border: 0;
+    border-radius: 50%;
+    width: 34px;
+    height: 34px;
+    background: var(--pink);
+    color: var(--plum);
+    cursor: pointer;
+    font-size: 22px;
+    padding: 0
+}
+
+.action {
+    display: block;
+    width: 100%;
+    margin-top: 16px;
+    padding: 13px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--plum);
+    color: white;
+    cursor: pointer;
+    font-weight: 700
+}
+
+.dialog-error {
+    color: #9d304b !important;
+    margin: 8px 0 0
+}
+
+.option {
+    display: flex !important;
+    align-items: center;
+    gap: 12px;
+    background: var(--soft);
+    border-radius: 12px;
+    padding: 12px
+}
+
+.option small {
+    display: block;
+    font-weight: 400;
+    margin-top: 4px
+}
+
+.option input {
+    accent-color: var(--plum)
+}
+
+#tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    background: #c1dde0;
+    padding: 6px;
+    border-radius: 14px
+}
+
+#tabs button {
+    background: transparent;
+    border: 0
+}
+
+#tabs button.active {
+    background: var(--plum);
+    color: white
+}
+
+.entry {
+    background: #e4ede6;
+    border: 1px solid #fff;
+    border-radius: 12px;
+    padding: 12px;
+    margin: 8px 0
+}
+
+.messages .entry {
+    background: #f1f5ef
+}
+
+.messages {
+    max-height: 35dvh
+}
+
+.line input {
+    min-width: 100px
+}
+
+#status:empty {
+    display: none
+}
+
+@media(max-width:600px) {
+    .social-nav {
+        position: sticky;
+        bottom: env(safe-area-inset-bottom, 0px);
+        background: #c5d2df;
+        padding: 6px;
+        gap: 5px;
+        z-index: 2;
+        border-radius: 16px
+    }
+
+    .social-nav a {
+        padding: 9px 3px;
+        font-size: 11px
+    }
+
+    .nav-icon {
+        font-size: 20px
+    }
+
+    .dashboard {
+        margin-top: 20px
+    }
+
+    .mode-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr))
+    }
+
+    .mode {
+        padding: 14px
+    }
+
+    .mode h3 {
+        font-size: 16px
+    }
+
+    .mode p {
+        font-size: 12px
+    }
+
+    .identity {
+        padding: 14px;
+        gap: 10px
+    }
+
+    #tabs button {
+        font-size: 11px;
+        padding: 8px 3px
+    }
+}
+
+@media(prefers-reduced-motion:reduce) {
+    * {
+        animation: none !important;
+        transition: none !important
+    }
+}
+
+.avatar {
+    overflow: hidden;
+    display: grid;
+    place-items: center
+}
+
+.avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 50%
+}
+
+#avatarEdit {
+    font-size: 11px;
+    margin-top: 8px;
+    min-height: 32px
+}
+
+.entry {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap
+}
+
+.entry span {
+    flex: 1;
+    overflow-wrap: anywhere
+}
+
+.entry button {
+    border: 1px solid white;
+    border-radius: 10px;
+    padding: 9px;
+    background: #ead4e5;
+    color: #80516d;
+    cursor: pointer
+}
+
+#personContent .avatar {
+    width: 80px;
+    height: 80px;
+    background: #ead4e5;
+    color: #80516d;
+    border-radius: 50%;
+    font-size: 32px;
+    margin-bottom: 14px
+}
+
+.topbar {
+    gap: 8px;
+    flex-wrap: wrap
+}
+
+#noticeOpen {
+    margin-left: auto
+}
+
+@media(max-width:420px) {
+
+    #noticeOpen,
+    #logout {
+        font-size: 10px;
+        padding: 0 7px
+    }
+
+    .topbar .brand {
+        font-size: 16px
+    }
+}
+/* Bounded non-chat lists use page controls rather than their own scrollbar. */
+.list-frame {
+    min-width: 0;
+    min-height: 0;
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+.paged-list {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+.paged-list .entry {
+    flex: 0 0 auto;
+    min-width: 0;
+    margin: 0;
+    padding: 5px 8px;
+    gap: 4px;
+    font-size: 13px;
+}
+.paged-list .entry span { min-width: 0; flex: 1 1 115px; overflow-wrap: anywhere; }
+.paged-list .entry button { font-size: 12px; padding: 4px 7px; }
+.list-pages {
+    flex: 0 0 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    font-size: 12px;
+    visibility: hidden;
+}
+.list-pages.has-pages { visibility: visible; }
+.list-pages button {
+    border: 1px solid white;
+    background: var(--pink);
+    color: var(--plum);
+    border-radius: 8px;
+    min-height: 27px;
+    padding: 3px 10px;
+    cursor: pointer;
+}
+.list-pages button:disabled { opacity: .5; cursor: default; }
+#noticeDialog[open], #inviteDialog[open] {
+    height: min(66dvh, 510px);
+    max-height: calc(100dvh - 20px);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 13px;
+    overflow: hidden;
+}
+#noticeDialog h2, #inviteDialog h2 { margin: 0; font-size: 18px; }
+#noticeDialog > form, #inviteDialog > form { flex: 0 0 auto; }
+#noticeDialog .entry span { flex-basis: 100%; }
+@media(max-height: 490px) {
+    #noticeDialog[open], #inviteDialog[open] { height: calc(100dvh - 16px); gap: 3px; padding: 8px; }
+    .paged-list { gap: 3px; }
+    .paged-list .entry { font-size: 12px; padding: 3px 5px; }
+    .paged-list .entry button { font-size: 11px; padding: 3px 5px; }
+    .list-pages { flex-basis: 25px; }
+}
+
+/* The profile and its social pages share one exact width rule. */
+@media(max-width: 520px) {
+    :root { --profile-shell-width: calc(100% - 14px); }
+}
+
+/* One enlarged desktop header across profile, club, authentication and game
+   pages. Compact phone and low-height landscape headers are unaffected. */
+@media (min-width: 760px) and (min-height: 540px) {
+    :root { --desktop-topbar-height: clamp(72px, 12dvh, 110px); }
+    body .page-shell > .topbar {
+        height: var(--desktop-topbar-height);
+        flex: 0 0 var(--desktop-topbar-height);
+        gap: 10px;
+    }
+    body .page-shell > .topbar .brand {
+        font-size: clamp(25px, 4.2dvh, 36px);
+        letter-spacing: -1px;
+    }
+    body .page-shell > .topbar .text-link {
+        font-size: clamp(14px, 2.4dvh, 18px);
+    }
+    body .page-shell > .topbar .button {
+        min-height: clamp(31.5px, 5.55dvh, 45px);
+        padding: 0 clamp(10px, 1.6vw, 20px);
+        font-size: clamp(12px, 1.85dvh, 15px);
+        gap: 6px;
+    }
+    /* The taller toolbar must not push the offline board below the screen. */
+    body.game-screen .game-layout {
+        --board: min(390px, calc(100dvh - 355px), 46vw);
+    }
+    body .auth-card { margin: 12px auto 18px; padding: clamp(16px, 4dvh, 32px); }
+}
+
+/* Larger but proportionate phone toolbar shared by all pages. */
+@media (max-width: 759px) and (orientation: portrait), (max-width: 560px) {
+    :root { --phone-topbar-height: clamp(48px, 8.5dvh, 68px); }
+    body .page-shell > .topbar {
+        height: var(--phone-topbar-height);
+        flex: 0 0 var(--phone-topbar-height);
+        flex-wrap: nowrap;
+        gap: 5px;
+    }
+    body .page-shell > .topbar .brand {
+        font-size: clamp(19px, 5.8vw, 24px);
+        letter-spacing: -.7px;
+        white-space: nowrap;
+        flex: 0 0 auto;
+    }
+    body .page-shell > .topbar .text-link {
+        font-size: clamp(12px, 3.7vw, 15px);
+        text-align: right;
+    }
+    body .page-shell > .topbar .button {
+        min-height: clamp(33px, 5.1dvh, 41px);
+        padding: 0 clamp(5px, 1.8vw, 9px);
+        font-size: clamp(10px, 3vw, 13px);
+        line-height: 1.15;
+        gap: 3px;
+        min-width: 0;
+        white-space: normal;
+    }
+}
+@media (max-width: 650px) and (orientation: portrait) {
+    body.game-screen .game-layout {
+        --board: min(340px, calc(100dvh - 360px - env(safe-area-inset-top) - env(safe-area-inset-bottom)), calc(100vw - 50px));
+    }
+}

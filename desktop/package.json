@@ -1,0 +1,53 @@
+{
+  "name": "desktop",
+  "version": "1.1.0",
+  "description": "Tic-Tac-Toe Game",
+  "main": "client-main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win",
+    "legacy": "electron main.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.tictactoe.game",
+    "productName": "Tic-Tac-Toe",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "client-main.js",
+      "client-server.js",
+      "lan-host.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../front-end",
+        "to": "front-end"
+      },
+      {
+        "from": "../release-config.json",
+        "to": "release-config.json"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "artifactName": "Tic-Tac-Toe-Setup-${version}.${ext}"
+    }
+  }
+}

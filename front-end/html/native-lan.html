@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    
+    <link rel="stylesheet" href="/css/style.css">
+    <title>Крестики-нолики</title>
+<link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#c5d2df"><link rel="apple-touch-icon" href="/icon-192.png"><link rel="stylesheet" href="/css/adaptive.css"><link rel="stylesheet" href="/css/ui.css"></head>
+<body class="game-screen">
+    <main class="page-shell">
+        <header class="topbar">
+            <a class="brand" href="/">tic<span>·</span>tac<span>·</span>toe</a>
+            <a class="text-link" href="/profile">Мой профиль <span aria-hidden="true">↗</span></a>
+        </header>
+
+        <section class="game-layout" aria-label="Игра в крестики-нолики">
+            <div class="game-column">
+                <div class="intro">
+                    <p class="eyebrow"><span id="modeTitle">ЛОКАЛЬНАЯ СЕТЬ</span></p>
+                    <h1>Крестики-нолики</h1>
+                </div>
+
+                <section class="game-card">
+<div id="lanControls" class="room-tools"><button class="button button-secondary" data-open="lan-create">＋ Создать комнату</button><button class="button button-secondary" data-open="lan-join">↗ По коду</button></div><div id="roomInfo" class="room-info" hidden><span>Код комнаты: <strong id="roomCode" style="overflow-wrap:anywhere;font-size:12px"></strong></span><button id="copyCode" class="button button-secondary">Копировать</button><button id="nextAddress" class="button button-secondary" hidden>Другой адрес</button><button id="leaveRoom" class="button button-secondary">Выйти</button></div>
+                    <div class="turn-indicator" aria-live="polite">
+                        <span class="turn-dot"></span>
+                        <p class="text-for-X">Создай комнату или введи код</p>
+                        <p class="text-for-O">Ходят «O»</p>
+                        <p class="winner-text"></p>
+                    </div>
+                    <div class="grid-container" aria-label="Игровое поле">
+                        <button class="btn" aria-label="Ячейка 1"></button>
+                        <button class="btn" aria-label="Ячейка 2"></button>
+                        <button class="btn" aria-label="Ячейка 3"></button>
+                        <button class="btn" aria-label="Ячейка 4"></button>
+                        <button class="btn" aria-label="Ячейка 5"></button>
+                        <button class="btn" aria-label="Ячейка 6"></button>
+                        <button class="btn" aria-label="Ячейка 7"></button>
+                        <button class="btn" aria-label="Ячейка 8"></button>
+                        <button class="btn" aria-label="Ячейка 9"></button>
+                    </div>
+                    <div class="controls">
+                        <button class="button button-secondary" id="back" hidden>↶ <span>Шаг назад</span></button>
+                        <button class="button button-primary" id="reset">Новая партия <span aria-hidden="true">↗</span></button>
+                    </div>
+                </section>
+            </div>
+
+            <aside class="score-card" aria-label="Счет текущей сессии">
+                <div class="score-heading">
+                    <div>
+                        <p class="eyebrow">ТЕКУЩАЯ СЕССИЯ</p>
+                        <h2>Счет</h2>
+                    </div>
+                    <span class="live-badge"><span></span> LAN</span>
+                </div>
+                <div class="score-row">
+                    <div class="player-label"><span class="symbol symbol-x">×</span><span id="player1">Игрок X</span></div>
+                    <strong id="scorePlayer1">0</strong>
+                </div>
+                <div class="score-row">
+                    <div class="player-label"><span class="symbol symbol-draw">=</span><span>Ничьи</span></div>
+                    <strong id="drawPlayers">0</strong>
+                </div>
+                <div class="score-row">
+                    <div class="player-label"><span class="symbol symbol-o">○</span><span id="player2">Игрок O</span></div>
+                    <strong id="scorePlayer2">0</strong>
+                </div>
+                <p class="score-note">Счёт комнаты. Рейтинг не изменяется.</p>
+            </aside>
+        </section>
+    </main>
+    
+<dialog id="lan-create"><form method="dialog"><button class="close-dialog" aria-label="Закрыть">×</button></form><p class="eyebrow">ЛОКАЛЬНАЯ СЕТЬ</p><h2>Создать комнату</h2><p>Подключите оба устройства к одной сети Wi-Fi. Скопируй полный код комнаты и передай второму игроку. Интернет не нужен.</p><button class="action" id="create">Создать и ждать игрока</button><p class="dialog-error" role="status"></p></dialog><dialog id="lan-join"><form method="dialog"><button class="close-dialog" aria-label="Закрыть">×</button></form><h2>Войти в комнату</h2><p>Попроси у первого игрока полный код комнаты с адресом и портом.</p><label for="code">Код комнаты</label><input id="code" maxlength="80" placeholder="192.168.1.7:43809/ABCDEF0123" autocomplete="off" autocapitalize="characters"><button class="action" id="join">Присоединиться</button><p class="dialog-error" role="status"></p></dialog><script src="/js/ui.js"></script><script src="/js/native-lan.js"></script>    
+</body>
+</html>

@@ -1,0 +1,2 @@
+<!-- Debug only: HTTP on private IPv4 for testing with a PC. Navigation validates the address. -->
+<network-security-config><base-config cleartextTrafficPermitted="true"><trust-anchors><certificates src="system" /></trust-anchors></base-config></network-security-config>
