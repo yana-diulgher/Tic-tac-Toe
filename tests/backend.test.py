@@ -170,6 +170,17 @@ with tempfile.TemporaryDirectory() as temp:
     assert now[1]["rating_delta"]==0
     assert now[-1]["rating_delta"]==17
     print("PASS: both players' persisted history, draw, unranked zero, missing old points")
+    # Ranking uses stored point changes and portable date boundaries.
+    for period in ("all", "day", "week", "month"):
+        leaders=call(1,"rating",{"period":period})["rating"]
+        assert {item["id"]:item["score"] for item in leaders}=={1:15,2:8,3:0}, leaders
+    friends=call(1,"rating",{"period":"all","friends":"1"})["rating"]
+    assert {item["id"] for item in friends}=={1,2}
+    first=call(1,"create",{"private":False},True)["code"]
+    second=call(1,"create",{"private":False},True)["code"]
+    assert [room["code"] for room in call(2,"list")["rooms"]][:2]==[second,first]
+    print("PASS: ranking periods, friends-only ranking and newest public rooms")
+
     with connect() as db:
         assert db.execute("SELECT count(*) FROM matches WHERE room=?",(r,)).fetchone()[0]==3
     call(1,"leave",{"code":r},True)
