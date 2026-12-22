@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.tictactoe.game'
     compileSdk 35
-    defaultConfig { applicationId 'com.tictactoe.game'; minSdk 24; targetSdk 35; versionCode 12; versionName '1.1.0' }
+    defaultConfig { applicationId 'com.tictactoe.game'; minSdk 24; targetSdk 35; versionCode 13; versionName '1.2.0' }
     buildFeatures { buildConfig true }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     buildTypes { release { minifyEnabled false } }

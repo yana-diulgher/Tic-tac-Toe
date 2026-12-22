@@ -1,3 +1,64 @@
+// The installed apps serve the very same profile.html from their loopback
+// module whenever the common server is unavailable. No settings/login proxy.
+if (location.origin === "http://127.0.0.1:43808") {
+  const by = id => document.getElementById(id);
+  by("connectionState").textContent = "ГОСТЕВОЙ РЕЖИМ · ОФЛАЙН";
+  by("nickname").textContent = "Гость";
+  by("logout").textContent = "Войти / регистрация";
+  by("status").textContent = "Нет подключения к игровому серверу.";
+  const unavailable = "Нет подключения к интернету или игровой сервер недоступен. Два игрока, бот и LAN работают без интернета.";
+  let pending = null, selected = null, leaving = false;
+  async function probe() {
+    if (navigator.onLine === false) return null;
+    if (!pending) pending = (async () => {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 8500);
+        let r;
+        try { r = await fetch("/native/status", { cache: "no-store", signal: controller.signal }); }
+        finally { clearTimeout(timer); }
+        if (!r.ok) return null;
+        const data = await r.json();
+        return data.online && data.serverUrl ? data.serverUrl : null;
+      } catch { return null; }
+    })().finally(() => { pending = null; });
+    return pending;
+  }
+  async function reconnect(target) {
+    if (leaving) return;
+    if (target) { selected = target; by("status").textContent = "Проверяем подключение…"; }
+    const origin = await probe();
+    if (leaving) return;
+    const action = selected;
+    selected = null;
+    if (origin && navigator.onLine !== false) {
+      leaving = true;
+      if (by("connectionDialog").open) by("connectionDialog").close();
+      location.assign(origin + (action || "/profile"));
+    } else {
+      by("status").textContent = "Нет подключения к игровому серверу.";
+      if (action) tttConnectionDialog(unavailable);
+    }
+  }
+  by("noticeOpen").onclick = () => reconnect("/profile?action=notices");
+  by("logout").onclick = () => reconnect("/profile?action=login");
+  by("avatarEdit").onclick = () => reconnect("/profile?action=avatar");
+  document.querySelectorAll('a[href^="/online"]').forEach(a => a.onclick = e => {
+    e.preventDefault();
+    reconnect(a.getAttribute("href"));
+  });
+  document.querySelectorAll('a[href^="/game"], a[href="/lan"]').forEach(a => a.addEventListener("click", () => { leaving = true; }));
+  // A failure after navigating to the remote server should not cause an
+  // immediate reload loop; retry while the user is on the guest profile.
+  if (!new URLSearchParams(location.search).has("unavailable")) reconnect();
+  setInterval(() => reconnect(), 20000);
+  window.addEventListener("online", () => reconnect());
+  window.addEventListener("offline", () => {
+    if (selected) { selected = null; tttConnectionDialog(unavailable); }
+  });
+  window.addEventListener("pagehide", () => { leaving = true; });
+  window.addEventListener("pageshow", e => { if (e.persisted) { leaving = false; reconnect(); } });
+} else {
 async function social(action, data) {
   if (!serverAvailable || !authenticated) {
     throw Error("Функция недоступна");
@@ -33,9 +94,8 @@ async function photo() {
   }
 }
 const by = (id) => document.getElementById(id);
-by("avatarEdit").onclick = () => {
-  if (serverAvailable && authenticated) by("avatarDialog").showModal();
-  else showConnection();
+by("avatarEdit").onclick = async () => {
+  if (await checkAccountForAction()) by("avatarDialog").showModal();
 };
 by("avatarSave").onclick = async () => {
   try {
@@ -137,13 +197,13 @@ async function notices() {
   }
   window.tttPaginate?.("notices");
 }
-by("noticeOpen").onclick = () => {
-  if (!serverAvailable || !authenticated) {
-    showConnection();
-    return;
-  }
+by("noticeOpen").onclick = async () => {
+  if (!(await checkAccountForAction())) return;
   by("noticeDialog").showModal();
-  notices().catch((e) => (by("notices").textContent = e.message));
+  notices().catch(async (e) => {
+    if (!(await checkAccountForAction())) return;
+    by("notices").textContent = e.message;
+  });
 };
 setInterval(() => {
   if (serverAvailable && authenticated && !window.tttRealtime?.connected) notices().catch(() => {});
@@ -177,6 +237,17 @@ window.addEventListener("ttt:refresh", () => {
   }
 });
 
+let pendingAction = new URLSearchParams(location.search).get("action");
+if (pendingAction && !["login","notices","avatar"].includes(pendingAction)) pendingAction = null;
+function consumeAction() {
+  const action = pendingAction;
+  pendingAction = null;
+  if (!action) return;
+  history.replaceState(null, "", "/profile");
+  if (!authenticated) { if(action === "login") location.assign("/login"); else showConnection(); return; }
+  if (action === "notices") by("noticeOpen").click();
+  if (action === "avatar") by("avatarEdit").click();
+}
 let serverAvailable = false,
   authenticated = false,
   currentProfile = null,
@@ -204,11 +275,11 @@ function renderProfile(p) {
   currentProfile = p;
   if (!serverAvailable || !authenticated) renderUnread(0);
   by("nickname").textContent = p ? p.username : "Гость";
-  by("uid").textContent = p ? "ID: #" + p.id : "Локальный профиль";
+  by("uid").textContent = p ? "ID: #" + p.id : "Играй без регистрации";
   by("joined").textContent = p
     ? "Дата регистрации: " +
       p.created_at.slice(0, 10).split("-").reverse().join(".")
-    : "Играй без регистрации";
+    : "На этом устройстве";
   by("rating").textContent = p ? p.rating : "—";
   const a = by("avatar");
   a.replaceChildren();
@@ -221,42 +292,65 @@ function renderProfile(p) {
   by("connectionState").textContent = serverAvailable
     ? authenticated
       ? "ЛИЧНЫЙ КАБИНЕТ · СЕТЬ"
-      : "ГОСТЕВОЙ ПРОФИЛЬ"
-    : p
-      ? "ОФЛАЙН · СОХРАНЁННЫЙ ПРОФИЛЬ"
-      : "ОФЛАЙН · ГОСТЬ";
+      : "ГОСТЕВОЙ РЕЖИМ"
+    : "ГОСТЕВОЙ РЕЖИМ · ОФЛАЙН";
   by("status").textContent = serverAvailable
     ? ""
-    : "Сервер недоступен. Играй вдвоём или с ботом.";
+    : "Нет подключения к игровому серверу.";
   by("logout").textContent = authenticated
     ? "Выйти"
-    : p
-      ? "Перейти в гостевой режим"
-      : "Войти / регистрация";
+    : "Войти / регистрация";
+  if (!serverAvailable || !authenticated) {
+    by("noticeCount").textContent = "";
+    for (const id of ["noticeDialog","avatarDialog"]) if (by(id).open) by(id).close();
+  }
 }
 function showConnection() {
   tttConnectionDialog(
     serverAvailable
       ? "Для этой функции необходимо войти в аккаунт."
-      : "Нет подключения к игровому серверу. Проверь Wi-Fi или интернет и убедись, что сервер запущен. Офлайн-игры доступны.",
+      : "Нет подключения к интернету или игровой сервер недоступен. Два игрока, бот и LAN доступны в приложении.",
+    serverAvailable ? "Требуется вход" : "Нет подключения",
   );
 }
+async function checkAccountForAction() {
+  if (navigator.onLine === false) {
+    goOffline(); showConnection(); return false;
+  }
+  try {
+    const r = await tttFetch("/api/me");
+    if (r.status === 401) {
+      serverAvailable = true; authenticated = false;
+      window.tttRealtime?.stop(); renderProfile(null);
+      showConnection(); return false;
+    }
+    if (!r.ok) throw Error();
+    if (!serverAvailable || !authenticated) await refreshProfile();
+    if (serverAvailable && authenticated) return true;
+    showConnection(); return false;
+  } catch {
+    goOffline(); showConnection(); return false;
+  }
+}
 async function refreshProfile() {
+  if (navigator.onLine === false) { goOffline(); return; }
   if (checking) return;
   checking = true;
   try {
     const r = await tttFetch("/api/me");
+    if (navigator.onLine === false) throw Error();
     if (r.status === 401) {
       serverAvailable = true;
       authenticated = false;
       window.tttRealtime?.stop();
       clearProfile();
       renderProfile(null);
+      consumeAction();
       return;
     }
     if (!r.ok) throw Error();
     const { profile: p } = await r.json();
-    if (!p?.id) throw Error();
+    if (!p?.id || navigator.onLine === false) throw Error();
     const old = cachedProfile();
     p.image = old?.id === p.id ? old.image : "";
     p.validUntil = Date.now() + 12 * 60 * 60 * 1000;
@@ -265,6 +359,7 @@ async function refreshProfile() {
     window.tttRealtime?.start();
     storeProfile(p);
     renderProfile(p);
+    consumeAction();
     photo().catch(() => {});
     notices().catch(() => {});
     refreshUnread();
@@ -272,21 +367,22 @@ async function refreshProfile() {
     serverAvailable = false;
     authenticated = false;
     window.tttRealtime?.stop();
-    renderProfile(cachedProfile());
+    renderProfile(null);
   } finally {
     checking = false;
   }
 }
 by("logout").onclick = async () => {
-  if (!serverAvailable) {
-    if (currentProfile) {
-      clearProfile();
-      renderProfile(null);
-    } else showConnection();
-    return;
-  }
-  if (!authenticated) {
-    location.assign("/login");
+  if (!serverAvailable || !authenticated) {
+    // This is a login button; do not log out an existing session if it
+    // was restored while reconnecting.
+    if (navigator.onLine === false) { goOffline(); showConnection(); return; }
+    try {
+      const r = await tttFetch("/api/me");
+      if (r.status === 401) { location.assign("/login"); return; }
+      if (!r.ok) throw Error();
+      await refreshProfile();
+    } catch { goOffline(); showConnection(); }
     return;
   }
   try {
@@ -300,14 +396,27 @@ by("logout").onclick = async () => {
     clearProfile();
     location.assign("/login");
   } catch {
+    serverAvailable = false;
+    authenticated = false;
+    window.tttRealtime?.stop();
+    renderProfile(null);
     showConnection();
   }
 };
-renderProfile(cachedProfile());
+function goOffline() {
+  serverAvailable = false;
+  authenticated = false;
+  window.tttRealtime?.stop();
+  renderProfile(null);
+}
+renderProfile(null);
 refreshProfile();
 setInterval(refreshProfile, 15000);
 window.addEventListener("online", refreshProfile);
-window.addEventListener("offline", refreshProfile);
+window.addEventListener("offline", goOffline);
+
 
 if (!["/", "/profile", "/html/profile.html"].includes(location.pathname))
   history.replaceState(null, "", "/profile");
+
+}

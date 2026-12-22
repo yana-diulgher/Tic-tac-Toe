@@ -28,13 +28,12 @@ public final class MainActivity extends Activity {
     static final int PICK_FILE=101;
     private String origin(String url){try{URI u=new URI(url);String s=u.getScheme(),h=u.getHost();int p=u.getPort();if(h==null||s==null||u.getUserInfo()!=null)return "";s=s.toLowerCase(java.util.Locale.ROOT);h=h.toLowerCase(java.util.Locale.ROOT);if((s.equals("https")&&p==443)||(s.equals("http")&&p==80))p=-1;return s+"://"+h+(p<0?"":":"+p);}catch(Exception e){return "";}}
     private String path(String url){try{return new URI(url).getPath();}catch(Exception e){return "";}}
-    private void home(boolean settings){cancelTimeout();remoteMode=false;view.loadUrl(LocalServer.LOCAL+"/profile"+(settings?"?connect=1":""));}
-    private void online(){if(local.getServerUrl().isEmpty())home(true);else {remoteMode=true;armTimeout();view.loadUrl(local.getServerUrl()+"/profile");}}
-    private void failed(){if(closing||!remoteMode)return;home(false);Toast.makeText(this,"Сервер недоступен. Офлайн и LAN работают.",Toast.LENGTH_LONG).show();}
+    private void home(boolean unavailable){cancelTimeout();remoteMode=false;view.loadUrl(LocalServer.LOCAL+"/profile"+(unavailable?"?unavailable=1":""));}
+    private void failed(){if(closing||!remoteMode)return;home(true);Toast.makeText(this,"Нет подключения к игровому серверу",Toast.LENGTH_LONG).show();}
     private boolean route(String url){
         String o=origin(url),p=path(url);
         if(o.equals(LocalServer.LOCAL)){
-            if(remoteMode&&(p.equals("/profile")||p.equals("/"))&&origin(view.getUrl()==null?"":view.getUrl()).equals(LocalServer.LOCAL)){online();return true;}
+            cancelTimeout();if(p.equals("/profile")||p.equals("/"))remoteMode=false;
             return false;
         }
         if(o.equals(local.getServerUrl())&&!o.isEmpty()){
@@ -53,11 +52,11 @@ public final class MainActivity extends Activity {
         if(Build.VERSION.SDK_INT>=30){
             getWindow().setDecorFitsSystemWindows(false);root.setOnApplyWindowInsetsListener((v,ins)->{android.graphics.Insets bars=ins.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());android.graphics.Insets ime=ins.getInsets(WindowInsets.Type.ime());v.setPadding(bars.left,bars.top,bars.right,Math.max(bars.bottom,ime.bottom));return WindowInsets.CONSUMED;});root.requestApplyInsets();
         }else{getWindow().setStatusBarColor(Color.rgb(197,210,223));getWindow().setNavigationBarColor(Color.rgb(197,210,223));getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);}
-        WebSettings settings=view.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);settings.setJavaScriptCanOpenWindowsAutomatically(false);settings.setSupportMultipleWindows(false);settings.setUserAgentString(settings.getUserAgentString()+" TicTacToeClient/1.1");
+        WebSettings settings=view.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);settings.setJavaScriptCanOpenWindowsAutomatically(false);settings.setSupportMultipleWindows(false);settings.setUserAgentString(settings.getUserAgentString()+" TicTacToeClient/1.2");
         if(BuildConfig.DEBUG)WebView.setWebContentsDebuggingEnabled(true);
         CookieManager.getInstance().setAcceptCookie(true);CookieManager.getInstance().setAcceptThirdPartyCookies(view,false);
         view.setWebViewClient(new WebViewClient(){
-            @Override public void onPageStarted(WebView w,String url,android.graphics.Bitmap icon){if(origin(url).equals(LocalServer.LOCAL))cancelTimeout();else if(origin(url).equals(local.getServerUrl()))armTimeout();}
+            @Override public void onPageStarted(WebView w,String url,android.graphics.Bitmap icon){if(origin(url).equals(LocalServer.LOCAL))cancelTimeout();else if(origin(url).equals(local.getServerUrl())){remoteMode=true;armTimeout();}}
             @Override public void onPageFinished(WebView w,String url){cancelTimeout();}
             @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){return r.isForMainFrame()&&route(r.getUrl().toString());}
             @Override public void onReceivedError(WebView w,WebResourceRequest r,WebResourceError e){if(r.isForMainFrame()&&!origin(r.getUrl().toString()).equals(LocalServer.LOCAL))failed();}
@@ -71,16 +70,17 @@ public final class MainActivity extends Activity {
                 try{startActivityForResult(i,PICK_FILE);}catch(Exception e){chooser.onReceiveValue(null);chooser=null;return false;}return true;
             }
         });
-        home(false);if(!local.getServerUrl().isEmpty())online();
+        home(false);
     }
     @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);if(req==PICK_FILE&&chooser!=null){Uri u=result==RESULT_OK&&data!=null?data.getData():null;chooser.onReceiveValue(u==null?null:new Uri[]{u});chooser=null;}}
     @Override public void onBackPressed(){
         if(view==null){super.onBackPressed();return;}String url=view.getUrl();if(url==null){home(false);return;}
-        if(origin(url).equals(LocalServer.LOCAL)){
-            if(path(url).equals("/profile")||path(url).equals("/")){new AlertDialog.Builder(this).setTitle("Закрыть игру?").setMessage("Если ты хост LAN, комната закроется.").setNegativeButton("Отмена",null).setPositiveButton("Выйти",(d,w)->finish()).show();}
-            else if(remoteMode)online();else home(false);
-        }else if(path(url).equals("/profile")||path(url).equals("/"))home(false);
-        else if(view.canGoBack())view.goBack();else online();
+        if(path(url).equals("/profile")||path(url).equals("/")){
+            new AlertDialog.Builder(this).setTitle("Закрыть игру?")
+                .setMessage("Если ты хост LAN, комната закроется.")
+                .setNegativeButton("Отмена",null).setPositiveButton("Выйти",(d,w)->finish()).show();
+        }else if(origin(url).equals(LocalServer.LOCAL))home(false);
+        else if(view.canGoBack())view.goBack();else home(false);
     }
     @Override protected void onPause(){super.onPause();CookieManager.getInstance().flush();}
     @Override protected void onDestroy(){closing=true;cancelTimeout();if(chooser!=null){chooser.onReceiveValue(null);chooser=null;}if(view!=null){view.stopLoading();view.destroy();}if(local!=null){LocalServer old=local;old.stop();new Thread(old::closeClient,"ttt-cleanup").start();}super.onDestroy();}

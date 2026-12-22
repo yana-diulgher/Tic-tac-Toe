@@ -3,6 +3,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
 const {Room,parseCode,privateIP,requestPeer,LanClient}=require('../desktop/lan-host');
 const {setup,LOCAL,validateURL}=require('../desktop/client-server');
+const http=require('node:http');
 const {result,choose}=require('../front-end/js/offline');
 const guest='a'.repeat(32),outsider='b'.repeat(32);
 async function run(){
@@ -19,17 +20,30 @@ async function run(){
  await new Promise((res,rej)=>{peerServer.once('error',rej);peerServer.listen(0,'127.0.0.1',res);});
  try{const peer={ip:'127.0.0.1',port:peerServer.address().port,secret:transportRoom.secret};const j=await requestPeer(peer,{secret:peer.secret,token:guest,action:'join'});assert.equal(j.mark,'O');assert.equal(j.ready,true);await assert.rejects(requestPeer(peer,{secret:peer.secret,token:guest,action:'move',index:0}));}finally{await new Promise(r=>peerServer.close(r));}
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ttt-native-'));
- const local=setup({front:path.join(__dirname,'../front-end'),configFile:path.join(dir,'server.json'),allowTest:true});await local.start();
+ let healthy=true;
+ const shared=http.createServer((req,res)=>{if(req.url!=='/api/health'||!healthy){res.writeHead(503);res.end('Unavailable');return;}res.setHeader('Content-Type','application/json');res.end(JSON.stringify({app:'Tic-Tac-Toe'}));});
+ await new Promise(r=>shared.listen(0,'127.0.0.1',r));
+ const defaultURL='http://127.0.0.1:'+shared.address().port;
+ const configFile=path.join(dir,'server.json');fs.writeFileSync(configFile,JSON.stringify({serverUrl:'https://old.example.com'}));
+ const local=setup({front:path.join(__dirname,'../front-end'),configFile,defaultURL,allowTest:true});await local.start();
  try{
-  for(const [page,needle] of [['/profile','native-profile.js'],['/game','offline.js'],['/lan','native-lan.js'],['/css/profile.css','.profile-screen']]){const response=await fetch(LOCAL+page);assert.equal(response.status,200);assert((await response.text()).includes(needle));}
+  for(const [page,needle] of [['/profile','profile.js?v=24'],['/game','offline.js'],['/lan','native-lan.js'],['/css/profile.css','.profile-screen']]){const response=await fetch(LOCAL+page);assert.equal(response.status,200);assert((await response.text()).includes(needle));}
   assert.equal((await fetch(LOCAL+'/api/me')).status,404);
   const post=(p,v,origin=LOCAL)=>fetch(LOCAL+p,{method:'POST',headers:{'Content-Type':'application/json','Origin':origin},body:JSON.stringify(v)});
-  assert.equal((await post('/native/config',{serverUrl:'https://game.example.com'},'https://other.example')).status,403);
-  assert.equal((await post('/native/config',{serverUrl:'https://game.example.com'})).status,200);assert.equal(local.serverUrl,'https://game.example.com');
+  assert.equal((await post('/native/config',{serverUrl:'https://game.example.com'})).status,405);
+  assert.equal(local.serverUrl,defaultURL); // old config cannot override the bundled URL
+  const online=()=>fetch(LOCAL+'/native/status').then(r=>r.json());
+  assert.deepEqual(await online(),{online:true,serverUrl:defaultURL});
+  healthy=false;assert.deepEqual(await online(),{online:false,serverUrl:defaultURL});
+  healthy=true;assert.equal((await online()).online,true);
+  const profile=await fetch(LOCAL+'/profile').then(r=>r.text());
+  assert.equal(profile,fs.readFileSync(path.join(__dirname,'../front-end/html/profile.html'),'utf8'));
+  assert(!profile.includes('Войти в сеть')&&!profile.includes('serverDialog'));
+  assert(profile.includes('Уведомления')&&profile.includes('Войти / регистрация'));
   assert.equal((await (await post('/native/lan',{action:'state'})).json()).idle,true);
   assert.equal((await post('/native/lan',{action:'join',code:'8.8.8.8:43809/ABCDEF0123'})).status,400);
   assert.equal((await post('/native/lan',{action:'leave'})).status,200);
- }finally{await local.close();fs.rmSync(dir,{recursive:true,force:true});}
+ }finally{await local.close();await new Promise(r=>shared.close(r));fs.rmSync(dir,{recursive:true,force:true});}
  console.log('PASS: offline engine, LAN rules, room authorization, peer transport, URL validation, loopback HTTP UI/API and origin guard');
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});
