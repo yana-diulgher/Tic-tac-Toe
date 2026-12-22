@@ -512,3 +512,39 @@ dialog input:not([type=checkbox]) {
         --board: min(340px, calc(100dvh - 360px - env(safe-area-inset-top) - env(safe-area-inset-bottom)), calc(100vw - 50px));
     }
 }
+
+/* Keep a long LAN address inside its card. The controls share the available
+   width rather than stretching the board or overflowing a narrow screen. */
+.lan-screen .room-info > span {
+    flex: 1 0 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.lan-screen #roomCode { letter-spacing: .3px; }
+.lan-screen .room-info .button,
+.lan-screen .room-tools .button {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: normal;
+}
+@media (max-width: 650px), (max-height: 520px) {
+    .lan-screen .room-info, .lan-screen .room-tools { gap: 4px; margin: 3px 0 5px; }
+    .lan-screen .room-info .button, .lan-screen .room-tools .button {
+        min-height: 28px;
+        font-size: 11px;
+        padding: 3px 5px;
+    }
+    .lan-screen .room-info > span { font-size: 11px; }
+    .lan-screen .turn-indicator { overflow-wrap: anywhere; }
+}
+@media (max-width: 650px) and (orientation: portrait) {
+    .lan-screen .game-layout {
+        --board: min(340px, calc(100dvh - 395px - env(safe-area-inset-top) - env(safe-area-inset-bottom)), calc(100vw - 50px));
+    }
+    .lan-screen .intro { margin-bottom: 5px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+    .lan-screen .game-layout {
+        --board: min(270px, calc(100dvh - 175px), 42vw);
+    }
+}

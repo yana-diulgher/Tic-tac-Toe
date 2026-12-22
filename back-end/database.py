@@ -52,10 +52,10 @@ class PostgresConnection:
         self.connection.close()
 
 
-def connect(path):
+def connect(path, timeout=5):
     url = os.environ.get("DATABASE_URL", "").strip()
     if not url:
-        db = sqlite3.connect(path, timeout=10)
+        db = sqlite3.connect(path, timeout=timeout)
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys = ON")
         return db
@@ -67,7 +67,7 @@ def connect(path):
     return PostgresConnection(psycopg.connect(
         url,
         row_factory=row_factory,
-        connect_timeout=15,
+        connect_timeout=timeout,
         sslmode="verify-full",
         sslrootcert=certifi.where(),
         # Works with Neon's transaction pooler; no persistent prepared statements.

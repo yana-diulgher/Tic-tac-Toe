@@ -12,7 +12,7 @@ const $ = (id) => document.getElementById(id),
   cells = [...document.querySelectorAll(".btn")];
 let room = null,
   busy = false,
-  pendingRefresh = false;
+  pendingRefresh = false, pendingLeave = false;
 const status = document.querySelector(".winner-text");
 document.querySelector(".text-for-X").style.display = "none";
 document.querySelector(".text-for-O").style.display = "none";
@@ -47,7 +47,7 @@ function render() {
   $("drawPlayers").textContent = room.score.draw;
 }
 async function call(url, data) {
-  if (busy) return;
+  if (busy) { if(data?.action==="leave") pendingLeave=true; return; }
   busy = true;
   try {
     const r = await fetch(
@@ -63,18 +63,10 @@ async function call(url, data) {
     );
     const v = await r.json();
     if (!r.ok) {
-      if (!data && [403, 404].includes(r.status)) {
-        room = null;
-        const cleanUrl = new URL(location.href);
-        cleanUrl.searchParams.delete("room");
-        history.replaceState(null, "", cleanUrl);
-        $("lanControls").hidden = false;
-        $("roomInfo").hidden = true;
-        $("scorePlayer1").textContent = $("scorePlayer2").textContent = $("drawPlayers").textContent = "0";
-        render();
-      }
+      if ((room || !data) && [403,404].includes(r.status)) return closeView("Соперник вышел или потерял подключение. Комната закрыта.");
       throw Error(v.error || "Не удалось подключиться");
     }
+    if(v.left)return closeView("Ты вышел из комнаты.");
     const firstRoom = !room;
     room = v;
     const urlWithRoom = new URL(location.href);
@@ -88,17 +80,32 @@ async function call(url, data) {
     $("roomCode").textContent = room.code;
     render();
   } catch (e) {
+    if(room)cells.forEach(c=>c.disabled=true);
     status.textContent = e.message;
     const err = document.querySelector("dialog[open] .dialog-error");
     if (err) err.textContent = e.message;
   } finally {
     busy = false;
-    if (pendingRefresh) {
+    if(pendingLeave){pendingLeave=false;if(room)queueMicrotask(()=>call("/api/lan/"+room.code,{action:"leave"}));}
+    else if (pendingRefresh) {
       pendingRefresh = false;
       queueMicrotask(refreshRoom);
     }
   }
 }
+function closeView(message){
+  room=null;
+  const cleanUrl=new URL(location.href);cleanUrl.searchParams.delete("room");history.replaceState(null,"",cleanUrl);
+  $("lanControls").hidden=false;$("roomInfo").hidden=true;
+  $("scorePlayer1").textContent=$("scorePlayer2").textContent=$("drawPlayers").textContent="0";
+  render();status.textContent=message;
+}
+$("leaveRoom").onclick=()=>room&&call("/api/lan/"+room.code,{action:"leave"});
+document.querySelectorAll('a[href="/profile"],a[href="/"]').forEach(a=>a.addEventListener("click",async e=>{
+  if(!room)return;e.preventDefault();
+  try{await fetch("/api/lan/"+room.code,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"leave"}),signal:AbortSignal.timeout(5000)});}catch{}
+  location.assign("/profile");
+}));
 $("create").onclick = () => call("/api/lan", {});
 $("join").onclick = () => {
   const code = $("code").value.trim().toUpperCase();

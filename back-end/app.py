@@ -3,6 +3,10 @@ import sys
 import os
 import secrets
 import ssl
+import sqlite3
+import time
+from threading import Lock
+from limits import Limiter, POLICIES
 from pathlib import Path
 
 from flask import Flask, jsonify, request, send_from_directory, session, redirect
@@ -32,19 +36,52 @@ app = Flask(__name__, static_folder=str(FRONTEND_DIR), static_url_path="")
 
 # Set only behind a trusted reverse proxy, with no direct public backend port.
 if PUBLIC_HTTPS:
-    app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1)
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_for=1)
 
 key_path = BASE_DIR / ".secret_key"
 if not os.environ.get("SECRET_KEY") and not key_path.exists():
     key_path.write_text(secrets.token_hex(32))
 app.config.update(
     SECRET_KEY=os.environ.get("SECRET_KEY") or key_path.read_text(),
+    MAX_CONTENT_LENGTH=256*1024,
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=HTTPS_ENABLED or PUBLIC_HTTPS,
     SESSION_COOKIE_NAME="ttt_secure_session" if HTTPS_ENABLED or PUBLIC_HTTPS else "session",
 )
 
+
+limiter = Limiter()
+
+@app.after_request
+def security_headers(response):
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "same-origin"
+    if PUBLIC_HTTPS:
+        response.headers["Strict-Transport-Security"] = "max-age=31536000"
+    if request.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+@app.errorhandler(413)
+def body_too_large(_):
+    return jsonify(error="Слишком большой запрос"), 413
+
+@app.errorhandler(500)
+def internal_error(_):
+    return jsonify(error="Ошибка игрового сервера. Попробуй позже."), 500
+
+def database_unavailable(error):
+    app.logger.warning("Database operation unavailable: %s", type(error).__name__)
+    return jsonify(error="База данных временно недоступна. Офлайн и LAN работают."), 503
+
+app.register_error_handler(sqlite3.OperationalError, database_unavailable)
+try:
+    import psycopg
+    app.register_error_handler(psycopg.OperationalError, database_unavailable)
+except ImportError:
+    pass
 
 @app.before_request
 def protect_auth():
@@ -59,18 +96,17 @@ def protect_auth():
         origin = request.headers.get("Origin")
         if origin and origin.rstrip("/") != request.host_url.rstrip("/"):
             return jsonify(error="Недопустимый источник"), 403
+        action = request.path.rsplit("/",1)[-1]
+        if request.path in ("/login","/register") or request.path.startswith("/api/social/"):
+            policy = POLICIES.get(action)
+            if policy:
+                actor = session.get("user_id") if action not in ("login","register") else None
+                identity = ("user",actor) if actor else ("ip",request.remote_addr or "unknown")
+                if not limiter.allow((action,identity), *policy):
+                    response = jsonify(error="Слишком много запросов. Подожди немного.")
+                    response.headers["Retry-After"] = str(policy[1])
+                    return response, 429
 
-
-WINNING_COMBINATIONS = [
-    [0, 1, 2],
-    [3, 4, 5],
-    [6, 7, 8],
-    [0, 3, 6],
-    [1, 4, 7],
-    [2, 5, 8],
-    [0, 4, 8],
-    [2, 4, 6],
-]
 
 
 # Подключение к SQLite или PostgreSQL (DATABASE_URL).
@@ -182,95 +218,6 @@ def init_db():
 
 
 # Получение последней партии
-def get_current_game(db):
-    game = db.execute("""
-        SELECT * FROM games
-        ORDER BY id DESC
-        LIMIT 1
-    """).fetchone()
-
-    if game is None:
-        cursor = db.execute("""
-            INSERT INTO games (current_player)
-            VALUES ('X') RETURNING id
-        """)
-
-        game = db.execute(
-            """
-            SELECT * FROM games WHERE id = ?
-        """,
-            (cursor.fetchone()[0],),
-        ).fetchone()
-
-    return game
-
-
-# Получение активных ходов
-def get_active_moves(db, game_id):
-    return db.execute(
-        """
-        SELECT id, move_number, player, position
-        FROM moves
-        WHERE game_id = ? AND status = 'active'
-        ORDER BY move_number ASC
-    """,
-        (game_id,),
-    ).fetchall()
-
-
-# Построение игрового поля
-def get_board(moves):
-    board = [None] * 9
-
-    for move in moves:
-        board[move["position"]] = move["player"]
-
-    return board
-
-
-# Проверка победителя
-def check_winner(board):
-    for combo in WINNING_COMBINATIONS:
-        a, b, c = combo
-
-        if board[a] is not None and board[a] == board[b] and board[a] == board[c]:
-            return board[a]
-
-    return None
-
-
-# Получение состояния игры
-def get_game_state():
-    db = connect_db()
-
-    try:
-        game = get_current_game(db)
-        moves = get_active_moves(db, game["id"])
-        stats = db.execute("""
-            SELECT x_wins, draws, o_wins
-            FROM session_stats
-            WHERE id = 1
-        """).fetchone()
-        db.commit()
-
-        return {
-            "gameId": game["id"],
-            "moves": [
-                {"index": move["position"], "player": move["player"]} for move in moves
-            ],
-            "currentPlayer": game["current_player"],
-            "winner": game["winner"],
-            "isDraw": bool(game["is_draw"]),
-            "score": {
-                "x": stats["x_wins"],
-                "draw": stats["draws"],
-                "o": stats["o_wins"],
-            },
-        }
-    finally:
-        db.close()
-
-
 # Главная страница
 @app.route("/")
 def index():
@@ -416,259 +363,44 @@ def profile(user_id):
         db.close()
 
 
-# Получить состояние игры
-@app.route("/state", methods=["GET"])
-def state():
-    return jsonify(get_game_state())
-
-
-# Сделать ход
-@app.route("/move", methods=["POST"])
-def move():
-    data = request.get_json(silent=True) or {}
-    data = data.get("data") or {}
-
-    index = data.get("index")
-    player = data.get("player")
-
-    if type(index) is not int or not 0 <= index <= 8:
-        return jsonify({"error": "Некорректная ячейка"}), 400
-
-    if player not in ("X", "O"):
-        return jsonify({"error": "Некорректный игрок"}), 400
-
-    db = connect_db()
-
-    try:
-        db.execute("BEGIN IMMEDIATE")
-
-        game = get_current_game(db)
-        moves = get_active_moves(db, game["id"])
-
-        if game["status"] != "active":
-            db.rollback()
-            return jsonify({"error": "Игра уже завершена"}), 400
-
-        if player != game["current_player"]:
-            db.rollback()
-            return jsonify({"error": "Сейчас ход другого игрока"}), 400
-
-        board = get_board(moves)
-
-        if board[index] is not None:
-            db.rollback()
-            return jsonify({"error": "Ячейка уже занята"}), 400
-
-        board[index] = player
-
-        winner = check_winner(board)
-        is_draw = winner is None and len(moves) + 1 == 9
-        next_player = "O" if player == "X" else "X"
-
-        next_move_number = db.execute(
-            """
-            SELECT COALESCE(MAX(move_number), 0) + 1
-            FROM moves
-            WHERE game_id = ?
-        """,
-            (game["id"],),
-        ).fetchone()[0]
-
-        db.execute(
-            """
-            INSERT INTO moves (
-                game_id, move_number, player, position
-            )
-            VALUES (?, ?, ?, ?)
-        """,
-            (game["id"], next_move_number, player, index),
-        )
-
-        db.execute(
-            """
-            UPDATE games
-            SET current_player = ?,
-                winner = ?,
-                is_draw = ?,
-                status = ?
-            WHERE id = ?
-        """,
-            (
-                player if winner else next_player,
-                winner,
-                int(is_draw),
-                "won" if winner else "draw" if is_draw else "active",
-                game["id"],
-            ),
-        )
-
-        if winner == "X":
-            db.execute("UPDATE session_stats SET x_wins = x_wins + 1 WHERE id = 1")
-        elif winner == "O":
-            db.execute("UPDATE session_stats SET o_wins = o_wins + 1 WHERE id = 1")
-        elif is_draw:
-            db.execute("UPDATE session_stats SET draws = draws + 1 WHERE id = 1")
-
-        db.commit()
-
-        print(f"Ход игрока {player}: {index}")
-
-        return jsonify({"message": "Ход сохранён", "gameState": get_game_state()})
-
-    except Exception as error:
-        db.rollback()
-        print("Ошибка хода:", error)
-        return jsonify({"error": "Ошибка при сохранении хода"}), 500
-
-    finally:
-        db.close()
-
-
-# Отмена последнего хода
-@app.route("/back", methods=["DELETE"])
-def back():
-    db = connect_db()
-
-    try:
-        db.execute("BEGIN IMMEDIATE")
-
-        game = get_current_game(db)
-        was_finished = game["status"] in ("won", "draw")
-
-        last_move = db.execute(
-            """
-            SELECT * FROM moves
-            WHERE game_id = ? AND status = 'active'
-            ORDER BY move_number DESC
-            LIMIT 1
-        """,
-            (game["id"],),
-        ).fetchone()
-
-        if last_move is None:
-            db.rollback()
-            return jsonify({"error": "Нет ходов для отмены"}), 400
-
-        db.execute(
-            """
-            UPDATE moves
-            SET status = 'undone'
-            WHERE id = ?
-        """,
-            (last_move["id"],),
-        )
-
-        remaining_moves = get_active_moves(db, game["id"])
-        board = get_board(remaining_moves)
-        winner = check_winner(board)
-
-        db.execute(
-            """
-            UPDATE games
-            SET current_player = ?,
-                winner = ?,
-                is_draw = 0,
-                status = ?
-            WHERE id = ?
-        """,
-            (last_move["player"], winner, "won" if winner else "active", game["id"]),
-        )
-
-        if was_finished and game["winner"] == "X":
-            db.execute("""
-                UPDATE session_stats
-                SET x_wins = CASE WHEN x_wins > 0 THEN x_wins - 1 ELSE 0 END
-                WHERE id = 1
-            """)
-        elif was_finished and game["winner"] == "O":
-            db.execute("""
-                UPDATE session_stats
-                SET o_wins = CASE WHEN o_wins > 0 THEN o_wins - 1 ELSE 0 END
-                WHERE id = 1
-            """)
-        elif was_finished and game["is_draw"]:
-            db.execute("""
-                UPDATE session_stats
-                SET draws = CASE WHEN draws > 0 THEN draws - 1 ELSE 0 END
-                WHERE id = 1
-            """)
-
-        db.commit()
-
-        print(f"Отменён ход игрока {last_move['player']}")
-
-        return jsonify({"message": "Ход отменён", "gameState": get_game_state()})
-
-    except Exception as error:
-        db.rollback()
-        print("Ошибка отмены:", error)
-        return jsonify({"error": "Ошибка при отмене хода"}), 500
-
-    finally:
-        db.close()
-
-
-# Начать новую игру
-@app.route("/clear", methods=["DELETE"])
-def clear():
-    db = connect_db()
-
-    try:
-        db.execute("BEGIN IMMEDIATE")
-
-        game = get_current_game(db)
-
-        if game["status"] == "active":
-            db.execute(
-                """
-                UPDATE games
-                SET status = 'abandoned'
-                WHERE id = ?
-            """,
-                (game["id"],),
-            )
-
-        db.execute("""
-            INSERT INTO games (current_player)
-            VALUES ('X')
-        """)
-
-        db.commit()
-
-        print("Создана новая игра")
-
-        return jsonify({"message": "Новая игра создана", "gameState": get_game_state()})
-
-    except Exception as error:
-        db.rollback()
-        print("Ошибка перезапуска:", error)
-        return jsonify({"error": "Ошибка при создании новой игры"}), 500
-
-    finally:
-        db.close()
-
-
 from realtime import install_socket
 
 install_socket(app, connect_db)
 
+_health_lock = Lock()
+_health_checked = 0.0
+_health_value = False
+
+def database_ready():
+    global _health_checked, _health_value
+    with _health_lock:
+        if _health_checked and time.monotonic()-_health_checked<3:
+            return _health_value
+        db = None
+        try:
+            db = connect(DB_PATH, timeout=3)
+            if getattr(db,"is_postgres",False):
+                db.execute("SET LOCAL statement_timeout = 2500")
+            db.execute("SELECT id FROM users LIMIT 1").fetchone()
+            _health_value = True
+        except Exception:
+            _health_value = False
+        finally:
+            if db is not None:
+                db.close()
+            _health_checked = time.monotonic()
+        return _health_value
+
 @app.get("/api/health")
 def health():
-    return jsonify(app="Tic-Tac-Toe", secure=request.is_secure,
-                   startup=os.environ.get("TTT_STARTUP_ID", ""), database=backend_name())
+    ready=database_ready()
+    return jsonify(app="Tic-Tac-Toe", secure=request.is_secure, ready=ready,
+                   startup=os.environ.get("TTT_STARTUP_ID", ""), database=backend_name()), 200 if ready else 503
 
 @app.get("/api/db-health")
 def db_health():
-    db = None
-    try:
-        db = connect_db()
-        db.execute("SELECT id FROM users LIMIT 1").fetchone()
-        return jsonify(database=backend_name(), connected=True)
-    except Exception:
-        return jsonify(database=backend_name(), connected=False), 503
-    finally:
-        if db is not None:
-            db.close()
+    ready=database_ready()
+    return jsonify(database=backend_name(), connected=ready), 200 if ready else 503
 
 
 from online import install

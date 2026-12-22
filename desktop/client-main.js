@@ -28,7 +28,7 @@ if(lock)app.whenReady().then(async()=>{
     local=setup({front:path.join(root,'front-end'),defaultURL,allowTest:!app.isPackaged});
     await local.start();
     win=new BrowserWindow({width:1200,height:850,minWidth:400,minHeight:600,title:'Tic-Tac-Toe',icon:path.join(root,'front-end','icon-512.png'),autoHideMenuBar:true,backgroundColor:'#c5d2df',show:false,webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});
-    win.webContents.setUserAgent(win.webContents.getUserAgent()+' TicTacToeClient/1.2');
+    win.webContents.setUserAgent(win.webContents.getUserAgent()+' TicTacToeClient/1.3');
     win.webContents.session.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));
     win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
     win.webContents.on('will-navigate',routing);win.webContents.on('will-redirect',routing);

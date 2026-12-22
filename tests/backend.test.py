@@ -35,6 +35,8 @@ with tempfile.TemporaryDirectory() as temp:
         CREATE TABLE chat(id INTEGER PRIMARY KEY,sender INTEGER,recipient INTEGER,room TEXT,body TEXT,created TEXT DEFAULT CURRENT_TIMESTAMP);
         INSERT INTO chat(sender,recipient,body) VALUES(1,2,'old message');
         """)
+    with connect() as db:
+        online.create_schema(db)
     online.install(types.SimpleNamespace(register_blueprint=lambda bp:None),connect)
     def call(user,action,data=None,post=False,status=200):
         session.clear()
@@ -106,6 +108,7 @@ with tempfile.TemporaryDirectory() as temp:
     call(1,"send",{"room":r,"body":"room message"},True)
     assert unread(2)==0
     assert call(2,"messages",{"room":r})["messages"][0]["body"]=="room message"
+    call(1,"leave",{"code":r},True)
     # Online room lifecycle and invitation regression checks.
     call(1,"friend",{"user":2},True)
     call(2,"accept",{"user":1},True)
@@ -176,9 +179,13 @@ with tempfile.TemporaryDirectory() as temp:
         assert {item["id"]:item["score"] for item in leaders}=={1:15,2:8,3:0}, leaders
     friends=call(1,"rating",{"period":"all","friends":"1"})["rating"]
     assert {item["id"] for item in friends}=={1,2}
-    first=call(1,"create",{"private":False},True)["code"]
-    second=call(1,"create",{"private":False},True)["code"]
-    assert [room["code"] for room in call(2,"list")["rooms"]][:2]==[second,first]
+    assert call(1,"create",{"private":False},True)["code"] == r
+    assert call(1,"active_room")["code"]==r
+    first=call(3,"create",{"private":False},True)["code"]
+    call(2,"join",{"code":first},True,status=400)
+    assert call(3,"create",{"private":False},True)["code"]==first
+    assert first in [room["code"] for room in call(2,"list")["rooms"]]
+    call(3,"leave",{"code":first},True)
     print("PASS: ranking periods, friends-only ranking and newest public rooms")
 
     with connect() as db:

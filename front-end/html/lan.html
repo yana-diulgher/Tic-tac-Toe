@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="/css/style.css">
     <title>Крестики-нолики</title>
 <link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#c5d2df"><link rel="apple-touch-icon" href="/icon-192.png"><link rel="stylesheet" href="/css/adaptive.css"><link rel="stylesheet" href="/css/ui.css"></head>
-<body class="game-screen">
+<body class="game-screen lan-screen">
     <main class="page-shell">
         <header class="topbar">
             <a class="brand" href="/">tic<span>·</span>tac<span>·</span>toe</a>
@@ -17,12 +17,12 @@
         <section class="game-layout" aria-label="Игра в крестики-нолики">
             <div class="game-column">
                 <div class="intro">
-                    <p class="eyebrow"><span id="modeTitle">ЛОКАЛЬНАЯ СЕТЬ</span></p>
+                    <p class="eyebrow"><span id="modeTitle">СЕТЕВАЯ КОМНАТА</span></p>
                     <h1>Крестики-нолики</h1>
                 </div>
 
                 <section class="game-card">
-<div id="lanControls" class="room-tools"><button class="button button-secondary" data-open="lan-create">＋ Создать комнату</button><button class="button button-secondary" data-open="lan-join">↗ По коду</button></div><div id="roomInfo" class="room-info" hidden><span>Передай другу код комнаты <strong id="roomCode"></strong></span><button id="copyCode" class="button button-secondary">Копировать</button></div>
+<div id="lanControls" class="room-tools"><button class="button button-secondary" data-open="lan-create">＋ Создать комнату</button><button class="button button-secondary" data-open="lan-join">↗ По коду</button></div><div id="roomInfo" class="room-info" hidden><span>Передай другу код комнаты <strong id="roomCode"></strong></span><button id="copyCode" class="button button-secondary">Копировать</button><button id="leaveRoom" class="button button-secondary">Выйти</button></div>
                     <div class="turn-indicator" aria-live="polite">
                         <span class="turn-dot"></span>
                         <p class="text-for-X">Создай комнату или введи код</p>
@@ -72,6 +72,6 @@
         </section>
     </main>
     
-<script src="/js/install-offline.js"></script><dialog id="lan-create"><form method="dialog"><button class="close-dialog" aria-label="Закрыть">×</button></form><p class="eyebrow">ЛОКАЛЬНАЯ СЕТЬ</p><h2>Создать комнату</h2><p>Подключите оба устройства к одной сети Wi-Fi. Передайте код комнаты второму игроку.</p><button class="action" id="create">Создать и ждать игрока</button><p class="dialog-error" role="status"></p></dialog><dialog id="lan-join"><form method="dialog"><button class="close-dialog" aria-label="Закрыть">×</button></form><h2>Войти в комнату</h2><p>Попроси у первого игрока шестизначный код комнаты.</p><label for="code">Код комнаты</label><input id="code" maxlength="6" placeholder="Например, 6F5F36" autocomplete="off" autocapitalize="characters"><button class="action" id="join">Присоединиться</button><p class="dialog-error" role="status"></p></dialog><script src="/js/ui.js"></script><script src="/js/realtime.js"></script><script src="/js/lan.js"></script>    <script src="/js/presence.js"></script>
+<script src="/js/install-offline.js"></script><dialog id="lan-create"><form method="dialog"><button class="close-dialog" aria-label="Закрыть">×</button></form><p class="eyebrow">СЕТЕВАЯ КОМНАТА</p><h2>Создать комнату</h2><p>В браузере комната работает через игровой сервер. Для LAN без интернета используй приложения ПК или Android. Передай код второму игроку.</p><button class="action" id="create">Создать и ждать игрока</button><p class="dialog-error" role="status"></p></dialog><dialog id="lan-join"><form method="dialog"><button class="close-dialog" aria-label="Закрыть">×</button></form><h2>Войти в комнату</h2><p>Попроси у первого игрока шестизначный код комнаты.</p><label for="code">Код комнаты</label><input id="code" maxlength="6" placeholder="Например, 6F5F36" autocomplete="off" autocapitalize="characters"><button class="action" id="join">Присоединиться</button><p class="dialog-error" role="status"></p></dialog><script src="/js/ui.js"></script><script src="/js/realtime.js"></script><script src="/js/lan.js?v=27"></script>    <script src="/js/presence.js"></script>
 </body>
 </html>

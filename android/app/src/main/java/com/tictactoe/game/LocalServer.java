@@ -46,7 +46,7 @@ final class LocalServer extends NanoHTTPD {
             c.setInstanceFollowRedirects(false);c.setUseCaches(false);
             if(c.getResponseCode()!=200)return false;
             String type=c.getContentType();if(type==null||!type.contains("application/json"))return false;
-            try(InputStream in=c.getInputStream()){return "Tic-Tac-Toe".equals(new JSONObject(read(in,4096)).optString("app"));}
+            try(InputStream in=c.getInputStream()){JSONObject health=new JSONObject(read(in,4096));return "Tic-Tac-Toe".equals(health.optString("app"))&&health.optBoolean("ready",true);}
         }catch(Exception e){return false;}
         finally{if(c!=null)c.disconnect();}
     }

@@ -10,15 +10,19 @@ import json
 
 
 class Hub:
-    def __init__(self, max_clients=128):
+    def __init__(self, max_clients=40, per_identity=4):
         self._lock = Lock()
         self._clients = {}
         self.max_clients = max_clients
+        self.per_identity = per_identity
 
     def subscribe(self, user_id=None, lan_id=None):
         queue = Queue(maxsize=1)  # invalidations can safely coalesce
         with self._lock:
-            if len(self._clients) >= self.max_clients:
+            if len(self._clients) >= self.max_clients or sum(
+                1 for u,l in self._clients.values()
+                if (user_id is not None and u==user_id) or (lan_id is not None and l==lan_id)
+            ) >= self.per_identity:
                 return None
             self._clients[queue] = (user_id, lan_id)
         return queue

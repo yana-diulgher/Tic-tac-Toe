@@ -19,7 +19,7 @@ async function checkSharedServer(serverUrl){
     const r=await fetch(serverUrl+'/api/health',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6500)});
     if(!r.ok)return false;
     if(!String(r.headers.get('content-type')).includes('application/json'))return false;
-    return (await r.json()).app==='Tic-Tac-Toe';
+    const health=await r.json();return health.app==='Tic-Tac-Toe'&&health.ready!==false;
   }catch{return false;}
 }
 function setup({front,defaultURL='',allowTest=false}){
@@ -53,6 +53,6 @@ function setup({front,defaultURL='',allowTest=false}){
     if(!rel)return json(404,{error:'Недоступно'});
     fs.readFile(path.join(front,rel),(e,buf)=>{if(e)return json(404,{error:'Файл не найден'});res.writeHead(200,{'Content-Type':types[path.extname(rel)]||'application/octet-stream'});res.end(buf);});
   });
-  return {server,lan,get serverUrl(){return serverUrl;},start:()=>new Promise((resolve,reject)=>{server.once('error',reject);server.listen(43808,'127.0.0.1',resolve);}),close:async()=>{await lan.leave();server.close();}};
+  return {server,lan,get serverUrl(){return serverUrl;},start:()=>new Promise((resolve,reject)=>{server.once('error',reject);server.listen(43808,'127.0.0.1',resolve);}),close:async()=>{await lan.close();server.close();}};
 }
 module.exports={setup,validateURL,checkSharedServer,LOCAL};

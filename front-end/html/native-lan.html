@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="/css/style.css">
     <title>Крестики-нолики</title>
 <link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#c5d2df"><link rel="apple-touch-icon" href="/icon-192.png"><link rel="stylesheet" href="/css/adaptive.css"><link rel="stylesheet" href="/css/ui.css"></head>
-<body class="game-screen">
+<body class="game-screen lan-screen">
     <main class="page-shell">
         <header class="topbar">
             <a class="brand" href="/">tic<span>·</span>tac<span>·</span>toe</a>
@@ -72,6 +72,6 @@
         </section>
     </main>
     
-<dialog id="lan-create"><form method="dialog"><button class="close-dialog" aria-label="Закрыть">×</button></form><p class="eyebrow">ЛОКАЛЬНАЯ СЕТЬ</p><h2>Создать комнату</h2><p>Подключите оба устройства к одной сети Wi-Fi. Скопируй полный код комнаты и передай второму игроку. Интернет не нужен.</p><button class="action" id="create">Создать и ждать игрока</button><p class="dialog-error" role="status"></p></dialog><dialog id="lan-join"><form method="dialog"><button class="close-dialog" aria-label="Закрыть">×</button></form><h2>Войти в комнату</h2><p>Попроси у первого игрока полный код комнаты с адресом и портом.</p><label for="code">Код комнаты</label><input id="code" maxlength="80" placeholder="192.168.1.7:43809/ABCDEF0123" autocomplete="off" autocapitalize="characters"><button class="action" id="join">Присоединиться</button><p class="dialog-error" role="status"></p></dialog><script src="/js/ui.js"></script><script src="/js/native-lan.js"></script>    
+<dialog id="lan-create"><form method="dialog"><button class="close-dialog" aria-label="Закрыть">×</button></form><p class="eyebrow">ЛОКАЛЬНАЯ СЕТЬ</p><h2>Создать комнату</h2><p>Подключите оба устройства к одной сети Wi-Fi. Скопируй полный код комнаты и передай второму игроку. Интернет не нужен.</p><button class="action" id="create">Создать и ждать игрока</button><p class="dialog-error" role="status"></p></dialog><dialog id="lan-join"><form method="dialog"><button class="close-dialog" aria-label="Закрыть">×</button></form><h2>Войти в комнату</h2><p>Попроси у первого игрока полный код комнаты с адресом и портом.</p><label for="code">Код комнаты</label><input id="code" maxlength="80" placeholder="192.168.1.7:43809/ABCDEF0123" autocomplete="off" autocapitalize="characters"><button class="action" id="join">Присоединиться</button><p class="dialog-error" role="status"></p></dialog><script src="/js/ui.js"></script><script src="/js/native-lan.js?v=27"></script>    
 </body>
 </html>

@@ -46,11 +46,27 @@ CREATE TABLE IF NOT EXISTS room_closures(
     room TEXT PRIMARY KEY, user_id BIGINT NOT NULL, reason TEXT NOT NULL
 );
 """
+ROOM_INDEXES = """
+CREATE INDEX IF NOT EXISTS room_activity_seen ON room_activity(last_seen);
+CREATE INDEX IF NOT EXISTS rooms_active_host ON rooms(host) WHERE closed=0;
+CREATE INDEX IF NOT EXISTS rooms_active_guest ON rooms(guest) WHERE closed=0;
+CREATE INDEX IF NOT EXISTS notifications_user_id ON notifications(user_id,id);
+CREATE INDEX IF NOT EXISTS points_user_created ON points(user_id,created);
+CREATE INDEX IF NOT EXISTS matches_player_x ON matches(x,id);
+CREATE INDEX IF NOT EXISTS matches_player_o ON matches(o,id);
+"""
 ROOM_IDLE_SECONDS = 45
 
 
 def create_schema(db):
-    db.executescript((SCHEMA_POSTGRES if getattr(db, "is_postgres", False) else SCHEMA) + ROOM_SCHEMA)
+    db.executescript((SCHEMA_POSTGRES if getattr(db, "is_postgres", False) else SCHEMA) + ROOM_SCHEMA + ROOM_INDEXES)
+    # Seed pre-stage-16 rooms once. Never reset an existing lease.
+    now = int(time.time())
+    for member in ("host", "guest"):
+        db.execute("INSERT INTO room_activity(room,user_id,last_seen) SELECT code," + member +
+                   ",? FROM rooms WHERE closed=0 AND " + member + " IS NOT NULL "
+                   "ON CONFLICT(room,user_id) DO NOTHING", (now,))
+    db.commit()
 
 
 LINES = (
@@ -99,11 +115,22 @@ def install(app, connect):
         def rows(q, p=()):
             return [dict(r) for r in db.execute(q, p)]
 
+        closed_events = []
+        def flush_closures():
+            if closed_events:
+                db.commit()
+                for users, public in closed_events:
+                    hub.publish(users=users, all_social=public)
+                closed_events.clear()
+
         def fail(msg):
+            # Persist completed expiry/legacy repairs, not rejected mutations.
+            flush_closures()
             return jsonify(error=msg), 400
 
         def ok(**kw):
             db.commit()
+            flush_closures()
             if action in writes and action not in {"presence", "leave"}:
                 users = {uid}
                 # Never broadcast private chat or friend activity.
@@ -150,8 +177,7 @@ def install(app, connect):
             )
             db.execute("DELETE FROM room_activity WHERE room=?", (r["code"],))
             # Do not change a recorded result, matches, or rating points.
-            db.commit()
-            hub.publish(users={r["host"],r["guest"]}, all_social=not bool(r["private"]))
+            closed_events.append(({r["host"],r["guest"]}, not bool(r["private"])))
 
         def check_room_presence(r, current):
             now = int(time.time())
@@ -162,11 +188,7 @@ def install(app, connect):
                     "INSERT INTO room_activity(room,user_id,last_seen) VALUES(?,?,?) "
                     "ON CONFLICT(room,user_id) DO NOTHING", (r["code"], member, now)
                 )
-            if current in members:
-                room_touch(r["code"], current, now)
             for member in members:
-                if member == current:
-                    continue
                 seen = db.execute(
                     "SELECT last_seen FROM room_activity WHERE room=? AND user_id=?",
                     (r["code"],member)
@@ -174,7 +196,36 @@ def install(app, connect):
                 if now - seen >= ROOM_IDLE_SECONDS:
                     close_room(r, member, "timeout")
                     return True
+            if current in members:
+                room_touch(r["code"], current, now)
             return False
+
+        def sweep_expired():
+            # Bounded indexed sweep during normal lobby traffic. Keep match history.
+            expired = list(db.execute(
+                "SELECT rooms.*,ra.user_id AS expired_user FROM room_activity ra "
+                "JOIN rooms ON rooms.code=ra.room WHERE rooms.closed=0 AND ra.last_seen<=? "
+                "ORDER BY ra.last_seen LIMIT 100", (int(time.time())-ROOM_IDLE_SECONDS,)
+            ))
+            for r in expired:
+                close_room(r, r["expired_user"], "timeout")
+
+        def active_room(user):
+            order = "room_order" if getattr(db, "is_postgres", False) else "rowid"
+            existing = list(db.execute(
+                "SELECT * FROM rooms WHERE closed=0 AND (host=? OR guest=?) ORDER BY " + order + " DESC",
+                (user,user)
+            ))
+            active = None
+            for r in existing:
+                if check_room_presence(r, None):
+                    continue
+                if active is None:
+                    active = r
+                else:
+                    # Reconcile pre-existing duplicates without touching history.
+                    close_room(r, user, "duplicate")
+            return active
 
         def friend(v):
             return db.execute(
@@ -183,11 +234,11 @@ def install(app, connect):
             ).fetchone()
 
         try:
-            # PostgreSQL tables are initialized once at server startup.
-            if not getattr(db, "is_postgres", False):
-                create_schema(db)
-            if action in writes or action == "room":
-                db.execute("BEGIN IMMEDIATE")
+            # Tables are initialized once at process startup.
+            if action in writes or action in {"room", "list", "active_room"}:
+                # Independent single-row operations on PostgreSQL need no global lock.
+                if not getattr(db, "is_postgres", False) or action not in {"presence","avatar","read","notification_delete"}:
+                    db.execute("BEGIN IMMEDIATE")
             if not db.execute("SELECT 1 FROM users WHERE id=?", (uid,)).fetchone():
                 return fail("Аккаунт не найден")
 
@@ -344,6 +395,11 @@ def install(app, connect):
                         )
                     ),
                 )
+            if action in {"list","create","join","active_room"}:
+                sweep_expired()
+            if action == "active_room":
+                active = active_room(uid)
+                return ok(code=active["code"] if active else None)
             if action == "list":
                 return ok(
                     rooms=rows(
@@ -355,6 +411,10 @@ def install(app, connect):
                     )
                 )
             if action == "create":
+                active = active_room(uid)
+                if active:
+                    room_touch(active["code"],uid,int(time.time()))
+                    return ok(code=active["code"],existing=True)
                 code = secrets.token_hex(4).upper()
                 db.execute(
                     "INSERT INTO rooms(code,host,private,ranked) VALUES(?,?,?,?)",
@@ -402,6 +462,9 @@ def install(app, connect):
                 if action == "join":
                     if r["closed"]:
                         return fail("Комната закрыта")
+                    active = active_room(uid)
+                    if active and active["code"] != code:
+                        return fail("Сначала выйдите из текущей комнаты")
                     if member:
                         return ok(code=code)
                     db.execute("UPDATE rooms SET guest=? WHERE code=?", (uid, code))

@@ -32,7 +32,8 @@ async function api(a, d = {}, post = false) {
     location.href = "/login";
     throw Error("Войдите в аккаунт");
   }
-  const j = await r.json();
+  let j;
+  try { j = await r.json(); } catch { throw Error("Игровой сервер недоступен. Попробуй позже."); }
   if (!r.ok) throw Error(j.error || "Ошибка");
   return j;
 }
@@ -196,6 +197,7 @@ function show(t) {
   refresh().catch((e) => ($("status").textContent = e.message));
 }
 function roomClosureMessage(state) {
+  if (state.close_reason === "duplicate") return "Комната закрыта: у игрока уже есть другая активная комната.";
   if (state.closed_by === uid) {
     return state.close_reason === "timeout"
       ? "Соединение с комнатой потеряно. Комната закрыта."
@@ -727,9 +729,10 @@ $("search").onkeydown = (e) => {
   }
 };
 $("period").onchange = $("onlyfriends").onchange = run(refresh);
-fetch("/api/me")
+fetch("/api/me", {cache:"no-store", signal:AbortSignal.timeout(8000)})
   .then(async (r) => {
-    if (!r.ok) throw Error("Войдите в аккаунт");
+    if (r.status===401) {location.href="/login";throw Error("Войдите в аккаунт");}
+    if (!r.ok) throw Error("Игровой сервер недоступен");
     const j = await r.json();
     uid = j.profile.id;
     const params = new URLSearchParams(location.search);
@@ -748,10 +751,16 @@ fetch("/api/me")
         $("status").textContent = e.message;
       }
     }
+    if (!requested && !code && selected === "lobbies") {
+      try {
+        const active = await api("active_room");
+        if (active.code) code = active.code;
+      } catch (e) { $("status").textContent = e.message; }
+    }
     window.tttRealtime?.start();
     show(selected);
   })
-  .catch(() => (location.href = "/login"));
+  .catch(e => { $("status").textContent=e.message; if(navigator.userAgent?.includes("TicTacToeClient")) location.href="http://127.0.0.1:43808/profile?unavailable=1"; });
 function syncClub() {
   if (!uid) return;
   refresh().catch((e) => ($("status").textContent = e.message));
