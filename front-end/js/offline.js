@@ -67,20 +67,13 @@ if (typeof document !== "undefined") {
     moves = [],
     timer = null,
     score = { X: 0, O: 0, draw: 0 };
-  const key = () => `ttt-offline-score-${bot ? level : "local"}`;
-  function load() {
-    score = { X: 0, O: 0, draw: 0 };
-    try {
-      const saved = JSON.parse(localStorage.getItem(key()));
-      for (const k of Object.keys(score))
-        if (Number.isSafeInteger(saved?.[k]) && saved[k] >= 0)
-          score[k] = saved[k];
-    } catch {}
-  }
-  function save() {
-    try {
-      localStorage.setItem(key(), JSON.stringify(score));
-    } catch {}
+  // Scores belong to this visit only. Never read or write persistent
+  // storage; different bot difficulties retain separate in-memory totals.
+  const scores = new Map();
+  const key = () => bot ? level : "local";
+  function selectScore() {
+    if (!scores.has(key())) scores.set(key(), { X: 0, O: 0, draw: 0 });
+    score = scores.get(key());
   }
   function board() {
     const b = Array(9).fill("");
@@ -126,7 +119,6 @@ if (typeof document !== "undefined") {
     const r = result(board());
     if (r) {
       score[r.winner]++;
-      save();
     }
     render();
     if (!r && bot && turn() === "O")
@@ -150,7 +142,7 @@ if (typeof document !== "undefined") {
   }
   $("difficulty").onchange = () => {
     level = $("difficulty").value;
-    load();
+    selectScore();
     reset();
   };
   cells.forEach(
@@ -168,6 +160,14 @@ if (typeof document !== "undefined") {
     moves.pop();
     render();
   };
-  load();
+  selectScore();
   render();
+  // A cached history page is also a new visit, not an old match.
+  window.addEventListener("pagehide", () => { clearTimeout(timer); timer = null; });
+  window.addEventListener("pageshow", (event) => {
+    if (!event.persisted) return;
+    scores.clear();
+    selectScore();
+    reset();
+  });
 }

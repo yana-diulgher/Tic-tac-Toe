@@ -1,4 +1,4 @@
-const CACHE = "ttt-offline-v27";
+const CACHE = "ttt-offline-v28";
 const ASSETS = [
   "/html/profile.html",
   "/html/index.html",

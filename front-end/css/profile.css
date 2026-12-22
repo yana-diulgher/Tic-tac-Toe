@@ -210,7 +210,7 @@
 .profile-screen .mode-copy { min-width: 0; display: grid; gap: 5px; }
 .profile-screen .mode h3 { margin: 0; font-size: clamp(14px, 2.4vw, 23px); line-height: 1.15; overflow-wrap: anywhere; }
 .profile-screen .mode p { font-size: clamp(11px, 1.6vw, 15px); line-height: 1.25; overflow-wrap: anywhere; }
-.profile-screen #status { margin: 0; font-size: 11px; overflow-wrap: anywhere; }
+.profile-screen #status { margin: 0; min-height: 1.3em; line-height: 1.3; font-size: 11px; overflow-wrap: anywhere; }
 .profile-screen .social-nav {
     position: static;
     flex: 0 0 auto;
