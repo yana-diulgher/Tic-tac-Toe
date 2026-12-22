@@ -27,7 +27,7 @@ async function run(){
  const configFile=path.join(dir,'server.json');fs.writeFileSync(configFile,JSON.stringify({serverUrl:'https://old.example.com'}));
  const local=setup({front:path.join(__dirname,'../front-end'),configFile,defaultURL,allowTest:true});await local.start();
  try{
-  for(const [page,needle] of [['/profile','profile.js?v=24'],['/game','offline.js'],['/lan','native-lan.js'],['/css/profile.css','.profile-screen']]){const response=await fetch(LOCAL+page);assert.equal(response.status,200);assert((await response.text()).includes(needle));}
+  for(const [page,needle] of [['/profile','profile.js?v=25'],['/game','offline.js'],['/lan','native-lan.js'],['/css/profile.css','.profile-screen']]){const response=await fetch(LOCAL+page);assert.equal(response.status,200);assert((await response.text()).includes(needle));}
   assert.equal((await fetch(LOCAL+'/api/me')).status,404);
   const post=(p,v,origin=LOCAL)=>fetch(LOCAL+p,{method:'POST',headers:{'Content-Type':'application/json','Origin':origin},body:JSON.stringify(v)});
   assert.equal((await post('/native/config',{serverUrl:'https://game.example.com'})).status,405);

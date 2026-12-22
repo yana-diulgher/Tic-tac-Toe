@@ -59,16 +59,17 @@ if (location.origin === "http://127.0.0.1:43808") {
   window.addEventListener("pagehide", () => { leaving = true; });
   window.addEventListener("pageshow", e => { if (e.persisted) { leaving = false; reconnect(); } });
 } else {
-async function social(action, data) {
+async function social(action, data, signal) {
   if (!serverAvailable || !authenticated) {
     throw Error("Функция недоступна");
   }
   const r = await fetch(
     "/api/social/" + action,
     data === undefined
-      ? { cache: "no-store" }
+      ? { cache: "no-store", signal }
       : {
           method: "POST",
+          signal,
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(data),
         },
@@ -146,8 +147,28 @@ function dateLabel(value) {
         minute: "2-digit",
       });
 }
+let noticeBusy = false, noticeLeaving = false, noticeRevision = 0;
+function clearNoticeError() {
+  by("noticeError").textContent = "";
+  by("noticeError").hidden = true;
+}
+function reportNoticeError(error) {
+  if (noticeLeaving || !by("noticeDialog").open) return;
+  const message = error?.message || "";
+  const networkError = navigator.onLine === false ||
+    ["AbortError", "TypeError", "SyntaxError"].includes(error?.name) ||
+    /failed to fetch|networkerror|network request failed|load failed/i.test(message);
+  const el = by("noticeError");
+  el.textContent = networkError
+    ? "Нет связи с игровым сервером. Проверь подключение и попробуй снова."
+    : message || "Не удалось выполнить действие. Попробуй снова.";
+  el.hidden = false;
+}
 async function notices() {
+  if (noticeBusy || noticeLeaving) return;
+  const revision = ++noticeRevision;
   const { items } = await social("notifications");
+  if (noticeBusy || noticeLeaving || revision !== noticeRevision) return;
   by("noticeCount").textContent = items.length ? "(" + items.length + ")" : "";
   if (!by("noticeDialog").open) return;
   const el = by("notices");
@@ -164,18 +185,38 @@ async function notices() {
       b.className = "button button-secondary";
       b.textContent = label;
       b.onclick = async () => {
+        // Realtime refreshes must not replace action buttons while a write
+        // is pending, nor issue another notification GET during navigation.
+        if (noticeBusy || noticeLeaving) return;
+        noticeBusy = true;
+        ++noticeRevision;
         b.disabled = true;
+        clearNoticeError();
+        let succeeded = false;
         try {
-          await fn();
-          await notices();
-        } catch (e) {
-          b.disabled = false;
-          alert(e.message);
+          const destination = await fn();
+          if (typeof destination === "string") {
+            noticeLeaving = true;
+            by("noticeDialog").close();
+            location.assign(destination);
+            return;
+          }
+          succeeded = true;
+        } catch (error) {
+          noticeLeaving = false;
+          reportNoticeError(error);
+        } finally {
+          noticeBusy = false;
+          if (!noticeLeaving) b.disabled = false;
+        }
+        if (succeeded && !noticeLeaving) {
+          try { await notices(); }
+          catch (error) { reportNoticeError(error); }
         }
       };
       row.append(b);
     }
-    const remove = () => social("notification_delete", { id: n.id });
+    const remove = signal => social("notification_delete", { id: n.id }, signal);
     if (n.kind === "friend") {
       for (const [label, action] of [
         ["Принять", "accept"],
@@ -188,8 +229,13 @@ async function notices() {
     } else if (n.kind === "invite") {
       button("Присоединиться", async () => {
         await social("join", { code: n.room });
-        await remove();
-        location.href = "/online?room=" + encodeURIComponent(n.room);
+        // The room has already been joined. A failed notification cleanup
+        // must not prevent entry into the room or be reported as a failed join.
+        const cleanupController = new AbortController();
+        const cleanupTimer = setTimeout(() => cleanupController.abort(), 5000);
+        try { await remove(cleanupController.signal); } catch {}
+        finally { clearTimeout(cleanupTimer); }
+        return "/online?room=" + encodeURIComponent(n.room);
       });
       button("Отклонить", remove);
     } else button("Удалить", remove);
@@ -199,15 +245,21 @@ async function notices() {
 }
 by("noticeOpen").onclick = async () => {
   if (!(await checkAccountForAction())) return;
-  by("noticeDialog").showModal();
-  notices().catch(async (e) => {
-    if (!(await checkAccountForAction())) return;
-    by("notices").textContent = e.message;
-  });
+  clearNoticeError();
+  if (!by("noticeDialog").open) by("noticeDialog").showModal();
+  notices().catch(reportNoticeError);
 };
 setInterval(() => {
   if (serverAvailable && authenticated && !window.tttRealtime?.connected) notices().catch(() => {});
 }, 5000);
+window.addEventListener("pageshow", event => {
+  if (event.persisted) {
+    noticeLeaving = false;
+    noticeBusy = false;
+    ++noticeRevision;
+    notices().catch(() => {});
+  }
+});
 
 let unreadBusy = false, unreadPending = false;
 function renderUnread(count) {
@@ -217,7 +269,7 @@ function renderUnread(count) {
   by("chatNav").setAttribute("aria-label", count > 0 ? `Чат, непрочитанных: ${count}` : "Чат");
 }
 async function refreshUnread() {
-  if (!serverAvailable || !authenticated) return;
+  if (!serverAvailable || !authenticated || noticeLeaving) return;
   if (unreadBusy) { unreadPending = true; return; }
   unreadBusy = true;
   const id = currentProfile?.id;
@@ -334,7 +386,7 @@ async function checkAccountForAction() {
 }
 async function refreshProfile() {
   if (navigator.onLine === false) { goOffline(); return; }
-  if (checking) return;
+  if (checking || noticeLeaving) return;
   checking = true;
   try {
     const r = await tttFetch("/api/me");
